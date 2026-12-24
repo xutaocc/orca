@@ -74,3 +74,23 @@ The following notes come from a verified Apple Silicon build on macOS.
 - A successful cached ARM64 build sequence is `build:desktop` with the native typecheck workaround, `build:native`, `ensure:electron-runtime`, then `node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg zip --arm64`.
 - Local builds have no Apple Developer identity. Electron Builder may skip outer application signing. For a local-only artifact, ad-hoc sign the final app with `codesign --force --deep --sign - path/to/Orca.app`, then verify it with `codesign --verify --deep --strict`. This is not Apple notarization.
 - Verify the final artifact before handing it off. Check the main binary with `file`, run `hdiutil verify` on the DMG, run `unzip -tq` on the ZIP, and confirm the packaged Rust terminal host smoke check passed. Do not distribute an app after a failed `verify-packaged-rust-terminal-host` check.
+
+# Custom Changes and Upstream Sync
+
+This branch is `myxt-main-261224`, based on `origin/main`. Keep this section current whenever the custom Orca branch changes. Each entry must name the commit, files, behavior, and upstream conflict boundary.
+
+## Current custom change log
+
+- `dea7602a5ef` adds the structured plugin Host API `agent-session.open` in `src/shared/plugins/workers/plugin-host-api-workspace-methods.ts` and binds it in `src/main/plugins/workers/host-api/plugin-host-workspace-method-bindings.ts`. It activates a session through `session.tabs.activate` using a workspace and immutable session id. Resolve conflicts by preserving upstream Host API registration and adding this method as an additive entry.
+- `9709579ddd4` marks structured session activation as caller navigation with user intent in `src/main/plugins/workers/host-api/plugin-host-workspace-method-bindings.ts`. Preserve upstream activation semantics and reapply only the `navigation: 'caller'` and `intent: 'user'` fields if the binding changes upstream.
+- `c2db04bdd80` adds the read-only `重制版` label to `src/renderer/src/components/sidebar/chrome/HelpMenuItems.tsx`. It uses the `Tag` icon and i18n fallbacks. Preserve upstream menu actions and reapply this as a final menu item if the component is reorganized.
+- `ed2ff298d11` documents the verified macOS ARM64 build procedure in `AGENTS.md`. Keep this section when rebasing and append later build discoveries instead of replacing it.
+- `6cf8371d83f` makes custom macOS builds configurable through `ORCA_CUSTOM_APP_NAME` and `ORCA_CUSTOM_APP_ID` in `config/electron-builder.config.cjs`. The current custom build uses `myOrca` and `com.tangsen.myorca`, which must remain distinct from the upstream `Orca` identity to avoid macOS TCC and single-instance collisions.
+
+## Upstream synchronization
+
+- Before syncing, fetch `origin/main`, inspect every commit in `origin/main..myxt-main-261224`, and keep each custom commit separate.
+- Rebase or merge upstream first, then reapply custom commits in the order listed above. Do not copy generated `dist/` artifacts into source history.
+- The highest-conflict files are the plugin Host API tables, plugin Host API bindings, `HelpMenuItems.tsx`, `electron-builder.config.cjs`, and this file. Resolve these manually and rerun the focused checks for each touched area.
+- Keep the custom app identity behind `ORCA_CUSTOM_APP_NAME` and `ORCA_CUSTOM_APP_ID`; upstream release builds must continue using the default `Orca` identity and `com.stablyai.orca`.
+- After syncing, verify `git diff origin/main...HEAD`, run the targeted checks, then run `pnpm check:changed` once immediately before pushing. Record any new custom commit here before the push.
