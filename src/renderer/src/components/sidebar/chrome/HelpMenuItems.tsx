@@ -9,7 +9,8 @@ import {
   RefreshCw,
   RotateCw,
   School,
-  ScrollText
+  ScrollText,
+  Tag
 } from 'lucide-react'
 import logo from '../../../../../../resources/logo.svg'
 import { DiscordIcon } from '../../icons/DiscordIcon'
@@ -221,6 +222,28 @@ export function HelpMenuItems({
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled
+        className="items-start gap-2 py-2"
+        title={t(
+          'auto.components.sidebar.SidebarSettingsHelpMenu.rebuiltDescription',
+          '自己重新定制的自定义编译版本'
+        )}
+        aria-label={t('auto.components.sidebar.SidebarSettingsHelpMenu.rebuiltLabel', '重制版')}
+      >
+        <Tag className="mt-0.5 size-3.5 shrink-0" />
+        <span className="min-w-0">
+          <span className="block">
+            {t('auto.components.sidebar.SidebarSettingsHelpMenu.rebuiltLabel', '重制版')}
+          </span>
+          <span className="block text-[11px] leading-4 text-muted-foreground">
+            {t(
+              'auto.components.sidebar.SidebarSettingsHelpMenu.rebuiltDescription',
+              '自己重新定制的自定义编译版本'
+            )}
+          </span>
+        </span>
       </DropdownMenuItem>
     </>
   )
