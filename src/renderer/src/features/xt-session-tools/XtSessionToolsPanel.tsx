@@ -4,6 +4,15 @@ import { openXtSession } from './navigation/xt-session-navigation'
 export function XtSessionToolsPanel(): React.JSX.Element {
   const workspaceId = useAppStoreKey('activeWorktreeId')
   const activeTabId = useAppStoreKey('activeTabId')
+  const unifiedTabsByWorktree = useAppStoreKey('unifiedTabsByWorktree')
+  const sessions =
+    (workspaceId ? unifiedTabsByWorktree[workspaceId] : [])
+      ?.filter((tab) => tab.contentType === 'agent-session')
+      .map((tab) => ({
+        id: tab.entityId,
+        title: tab.title || '未命名会话',
+        active: tab.id === activeTabId
+      })) ?? []
   return (
     <section
       className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3"
@@ -29,6 +38,28 @@ export function XtSessionToolsPanel(): React.JSX.Element {
       >
         激活当前会话
       </button>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-xs font-medium text-muted-foreground">当前工作区会话</h3>
+        {sessions.length ? (
+          sessions.map((session) => (
+            <button
+              key={session.id}
+              type="button"
+              className={`rounded-md border px-3 py-2 text-left text-sm ${session.active ? 'bg-muted' : 'hover:bg-muted'}`}
+              onClick={() => {
+                if (workspaceId) {
+                  openXtSession({ workspaceId, sessionId: session.id, title: session.title })
+                }
+              }}
+            >
+              <span className="block truncate">{session.title}</span>
+              <span className="block truncate text-xs text-muted-foreground">{session.id}</span>
+            </button>
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground">当前工作区暂无可激活会话</p>
+        )}
+      </div>
     </section>
   )
 }
