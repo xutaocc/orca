@@ -32,6 +32,8 @@ export function getRightSidebarTabLabel(
       return t('bots.people.title', 'People')
     case 'bot-automations':
       return t('bots.automations.title', 'Automations')
+    case 'xt-session-tools':
+      return 'XT 会话工具'
     default:
       return ''
   }

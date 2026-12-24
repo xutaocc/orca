@@ -1,7 +1,55 @@
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+
 export type XtSessionTarget = {
   sessionId: string
   workspaceId: string
-  hostId?: string
+  tabId?: string
+  hostId?: ExecutionHostId
   botId?: string
   title?: string
+  workspaceLabel?: string
+}
+
+export type XtSessionStatus = 'working' | 'waiting' | 'blocked' | 'done' | 'idle'
+
+export type XtHistoryMode = 'done' | 'operation' | 'visit'
+
+export type XtPolishStyle = 'concise' | 'structured'
+
+export type XtSettings = {
+  limit: number
+  mode: XtHistoryMode
+  includeBots: boolean
+  includeRemote: boolean
+  polishStyle: XtPolishStyle
+}
+
+export type XtSessionItem = {
+  id: string
+  tabId: string | null
+  workspaceId: string
+  workspaceLabel: string
+  hostId: ExecutionHostId
+  hostLabel: string | null
+  isRemote: boolean
+  isBot: boolean
+  botId: string | null
+  title: string
+  shortId: string
+  status: XtSessionStatus
+  prompt: string
+  updatedAt: number
+  completedAt: number | null
+  durationMs: number | null
+  lastVisitedAt: number | null
+  isActive: boolean
+}
+
+export type XtSessionGroup = {
+  key: string
+  label: string
+  hostLabel: string | null
+  isBot: boolean
+  isRemote: boolean
+  items: XtSessionItem[]
 }
