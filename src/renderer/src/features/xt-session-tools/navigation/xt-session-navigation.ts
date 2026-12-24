@@ -71,6 +71,20 @@ function expandParentGroupIfCollapsed(workspaceId: string, hostId: ExecutionHost
   }
 }
 
+let pendingCenterTimer: number | null = null
+let pendingCenterFollowupTimer: number | null = null
+
+function cancelPendingCenterScroll(): void {
+  if (pendingCenterTimer !== null) {
+    window.clearTimeout(pendingCenterTimer)
+    pendingCenterTimer = null
+  }
+  if (pendingCenterFollowupTimer !== null) {
+    window.clearTimeout(pendingCenterFollowupTimer)
+    pendingCenterFollowupTimer = null
+  }
+}
+
 function centerActiveSidebarRow(isBot: boolean): boolean {
   if (typeof document === 'undefined') {
     return false
@@ -91,6 +105,7 @@ function revealAndCenterSidebarSession(
   hostId: ExecutionHostId,
   isBot: boolean
 ): void {
+  cancelPendingCenterScroll()
   if (!isBot) {
     expandParentGroupIfCollapsed(workspaceId, hostId)
     expandWorktreeAgentList(workspaceId, hostId)
@@ -99,18 +114,24 @@ function revealAndCenterSidebarSession(
     }
   }
   window.requestAnimationFrame(() => {
-    requestScrollToCurrentWorkspaceReveal({ highlight: true })
     const focused = selectFocusedChatTab(useAppStore.getState(), workspaceId)
     if (focused) {
       requestNativeChatComposerFocus(focused.id, { revealDraft: true })
     }
-    window.requestAnimationFrame(() => {
-      if (!centerActiveSidebarRow(isBot)) {
-        window.setTimeout(() => {
-          centerActiveSidebarRow(isBot)
-        }, 120)
-      }
-    })
+    // If the active row is already mounted, center it directly without Orca's worktree-top reveal overriding scroll.
+    if (centerActiveSidebarRow(isBot)) {
+      return
+    }
+    requestScrollToCurrentWorkspaceReveal({ highlight: false })
+    // Wait for the virtualizer + reveal scroll to finish mounting the expanded rows, then center the active session row.
+    pendingCenterTimer = window.setTimeout(() => {
+      pendingCenterTimer = null
+      centerActiveSidebarRow(isBot)
+    }, 90)
+    pendingCenterFollowupTimer = window.setTimeout(() => {
+      pendingCenterFollowupTimer = null
+      centerActiveSidebarRow(isBot)
+    }, 240)
   })
 }
 
