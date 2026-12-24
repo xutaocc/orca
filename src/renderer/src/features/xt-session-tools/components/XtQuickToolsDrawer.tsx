@@ -1,5 +1,5 @@
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
-import { ArrowDownToLine, Check, Copy, Loader2, Sparkles, Wand2, X } from 'lucide-react'
+import { ArrowDownToLine, Check, Copy, Loader2, Sparkles, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   fillActiveComposerDraft,
@@ -8,7 +8,7 @@ import {
   resolveActiveChatModel,
   type XtResolvedChatModel
 } from '../actions/xt-active-model-resolver'
-import { buildSuggestedSessionTitle, renameXtSession } from '../actions/xt-session-rename'
+import { renameXtSession } from '../actions/xt-session-rename'
 import { contextModeLabel } from '../actions/xt-session-context-reader'
 import type { XtContextMode, XtPolishStyle, XtSessionItem } from '../model/xt-session-target'
 import type { XtActiveToolMode } from './XtActiveHeader'
@@ -127,7 +127,6 @@ export function XtQuickToolsDrawer({
       : '将使用 Orca 默认模型'
 
   if (mode === 'rename') {
-    const suggested = buildSuggestedSessionTitle(activeSession)
     const submitRename = (): void => {
       const result = renameXtSession(activeSession?.tabId, titleInput)
       if (result.ok) {
@@ -137,7 +136,7 @@ export function XtQuickToolsDrawer({
       }
     }
     return (
-      <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-2.5">
+      <div className="xt-drawer flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold">重命名当前会话</span>
           <button
@@ -160,38 +159,26 @@ export function XtQuickToolsDrawer({
             }
           }}
           placeholder="输入新的会话名称"
-          className="w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
+          className="xt-input w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
         />
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void runModel('rename')}
-              className="flex items-center gap-1 rounded border border-border bg-background px-2 py-1 text-2xs text-foreground hover:bg-muted disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="size-3 animate-spin" />
-              ) : (
-                <Sparkles className="size-3" />
-              )}
-              <span>AI 生成</span>
-            </button>
-            {suggested && suggested !== titleInput ? (
-              <button
-                type="button"
-                onClick={() => setTitleInput(suggested)}
-                className="flex items-center gap-1 rounded border border-border bg-background px-2 py-1 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <Wand2 className="size-3" />
-                <span className="max-w-28 truncate">{suggested}</span>
-              </button>
-            ) : null}
-          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => void runModel('rename')}
+            className="xt-pill flex items-center gap-1 rounded border border-border bg-background px-2 py-1 text-2xs text-foreground hover:bg-muted disabled:opacity-50"
+          >
+            {loading ? (
+              <Loader2 className="size-3 animate-spin" />
+            ) : (
+              <Sparkles className="size-3" />
+            )}
+            <span>AI 生成</span>
+          </button>
           <button
             type="button"
             onClick={submitRename}
-            className="rounded-md bg-primary px-2.5 py-1 text-2xs font-medium text-primary-foreground hover:bg-primary/90"
+            className="xt-action-btn rounded-md border border-border bg-primary px-2.5 py-1 text-2xs font-medium text-primary-foreground hover:bg-primary/90"
           >
             保存名称
           </button>
@@ -202,7 +189,7 @@ export function XtQuickToolsDrawer({
   }
 
   return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-2.5">
+    <div className="xt-drawer flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-2.5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold">
           {mode === 'polish' ? '优化提示词' : '建议下一步'}
@@ -228,8 +215,9 @@ export function XtQuickToolsDrawer({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
+                data-selected={polishStyle === 'concise' ? 'true' : undefined}
                 onClick={() => onChangePolishStyle('concise')}
-                className={`rounded border px-2 py-0.5 text-2xs ${
+                className={`xt-pill rounded border px-2 py-0.5 text-2xs ${
                   polishStyle === 'concise'
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-muted-foreground'
@@ -239,8 +227,9 @@ export function XtQuickToolsDrawer({
               </button>
               <button
                 type="button"
+                data-selected={polishStyle === 'structured' ? 'true' : undefined}
                 onClick={() => onChangePolishStyle('structured')}
-                className={`rounded border px-2 py-0.5 text-2xs ${
+                className={`xt-pill rounded border px-2 py-0.5 text-2xs ${
                   polishStyle === 'structured'
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-muted-foreground'
@@ -270,7 +259,7 @@ export function XtQuickToolsDrawer({
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             placeholder="输入或从聊天框读取原始想法，点击下方使用当前会话模型优化…"
-            className="scrollbar-sleek w-full resize-y overflow-auto rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
+            className="xt-input scrollbar-sleek w-full resize-y overflow-auto rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-foreground outline-none focus:border-primary"
           />
         </>
       ) : null}
@@ -279,7 +268,7 @@ export function XtQuickToolsDrawer({
         type="button"
         disabled={loading || (mode === 'polish' && !draft.trim())}
         onClick={() => void runModel(mode)}
-        className="flex items-center justify-center gap-1.5 rounded-md bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        className="xt-action-btn flex items-center justify-center gap-1.5 rounded-md border border-border bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
       >
         {loading ? (
           <Loader2 className="size-3.5 animate-spin" />
@@ -296,13 +285,13 @@ export function XtQuickToolsDrawer({
       </button>
 
       {generatedText ? (
-        <pre className="scrollbar-sleek max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background p-2 font-sans text-2xs text-foreground">
+        <pre className="xt-input scrollbar-sleek max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-background p-2 font-sans text-2xs text-foreground">
           {generatedText}
         </pre>
       ) : null}
 
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-2xs text-muted-foreground">
+        <span className="min-w-0 flex-1 text-2xs text-muted-foreground">
           {feedback ?? '生成后可一键填入当前聊天框或复制'}
         </span>
         {generatedText ? (
@@ -313,7 +302,7 @@ export function XtQuickToolsDrawer({
                 const filled = fillActiveComposerDraft(activeSession, generatedText)
                 setFeedback(filled ? '已填入当前聊天输入框' : '未定位到当前聊天输入框，请使用复制')
               }}
-              className="flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-2xs font-medium text-foreground hover:bg-muted"
+              className="xt-pill flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-2xs font-medium text-foreground hover:bg-muted"
             >
               <ArrowDownToLine className="size-3" />
               <span>填入聊天框</span>
@@ -321,7 +310,7 @@ export function XtQuickToolsDrawer({
             <button
               type="button"
               onClick={() => void copyText(generatedText)}
-              className="flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-2xs font-medium text-primary-foreground hover:bg-primary/90"
+              className="xt-action-btn flex items-center gap-1 rounded-md border border-border bg-primary px-2 py-1 text-2xs font-medium text-primary-foreground hover:bg-primary/90"
             >
               {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
               <span>{copied ? '已复制' : '复制'}</span>

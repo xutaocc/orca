@@ -32,6 +32,17 @@
   border-color: #2b303b;
 }
 
+.dark [data-xt-session-tools] .xt-drawer {
+  background-color: #1b1e25;
+  border-color: #2b303b;
+}
+
+.dark [data-xt-session-tools] .xt-input {
+  background-color: #14171c;
+  border-color: #2d323e;
+  color: #d6dce6;
+}
+
 .dark [data-xt-session-tools] .xt-action-btn {
   background-color: #253245;
   border-color: #354863;

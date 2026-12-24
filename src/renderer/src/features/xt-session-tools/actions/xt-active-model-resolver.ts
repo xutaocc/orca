@@ -112,5 +112,11 @@ export async function invokeActiveChatModel(args: {
     conversationContext: sessionContext.text || undefined,
     contextTurnCount: sessionContext.turnCount
   })
+  if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
+    return {
+      ok: false,
+      error: '当前为纯 HTTP 网页模式，模型调用需在桌面版 myOrca 中使用'
+    }
+  }
   return { ...result, contextTurnCount: sessionContext.turnCount }
 }
