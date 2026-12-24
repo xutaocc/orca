@@ -41,7 +41,7 @@ export function XtActiveHeader({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
+      <div className="xt-header-card flex items-start justify-between gap-2 rounded-lg border border-border bg-muted/40 px-2.5 py-2">
         <button
           type="button"
           className="min-w-0 flex-1 text-left"
@@ -95,7 +95,8 @@ export function XtActiveHeader({
       <div className="grid grid-cols-3 gap-1.5">
         <button
           type="button"
-          className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+          data-active={activeTool === 'polish' ? 'true' : undefined}
+          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
             activeTool === 'polish'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
@@ -107,7 +108,8 @@ export function XtActiveHeader({
         </button>
         <button
           type="button"
-          className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+          data-active={activeTool === 'suggest' ? 'true' : undefined}
+          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
             activeTool === 'suggest'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
@@ -119,7 +121,8 @@ export function XtActiveHeader({
         </button>
         <button
           type="button"
-          className={`flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
+          data-active={activeTool === 'rename' ? 'true' : undefined}
+          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
             activeTool === 'rename'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'

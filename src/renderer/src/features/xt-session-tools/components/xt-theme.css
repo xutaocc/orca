@@ -1,0 +1,119 @@
+/* Light theme keeps original crisp high-contrast tones; dark theme uses Scheme A (Soft Slate) with done/visit swapped. */
+[data-xt-session-tools] {
+  --xt-tone-local-done: #15803d;
+  --xt-tone-local-operation: #4f46e5;
+  --xt-tone-local-visit: #1866bd;
+  --xt-tone-bot-done: #04786d;
+  --xt-tone-bot-operation: #b32960;
+  --xt-tone-bot-visit: #ae490e;
+  --xt-tone-remote-done: #4c50c8;
+  --xt-tone-remote-operation: #006d77;
+  --xt-tone-remote-visit: #a12c78;
+  --xt-rank1-fg: #ffffff;
+}
+
+.dark [data-xt-session-tools] {
+  --xt-tone-local-done: #6ca6e8;
+  --xt-tone-local-operation: #8b8fe8;
+  --xt-tone-local-visit: #5cb88a;
+  --xt-tone-bot-done: #d48c5e;
+  --xt-tone-bot-operation: #cf7ca1;
+  --xt-tone-bot-visit: #5ab8aa;
+  --xt-tone-remote-done: #c97bb0;
+  --xt-tone-remote-operation: #5db8c2;
+  --xt-tone-remote-visit: #868be0;
+  --xt-rank1-fg: #10141a;
+  background-color: #17191e;
+  color: #d6dce6;
+}
+
+.dark [data-xt-session-tools] .xt-header-card {
+  background-color: #1e2229;
+  border-color: #2b303b;
+}
+
+.dark [data-xt-session-tools] .xt-action-btn {
+  background-color: #253245;
+  border-color: #354863;
+  color: #d9e5f5;
+}
+
+.dark [data-xt-session-tools] .xt-action-btn:hover {
+  background-color: #2e3e56;
+}
+
+.dark [data-xt-session-tools] .xt-action-btn[data-active='true'] {
+  background-color: #314460;
+  border-color: #6ca6e8;
+  color: #eef5ff;
+}
+
+.dark [data-xt-session-tools] .xt-pill {
+  background-color: #1c1f26;
+  border-color: #2d323e;
+  color: #949dab;
+}
+
+.dark [data-xt-session-tools] .xt-pill:hover {
+  background-color: #242831;
+  color: #d6dce6;
+}
+
+.dark [data-xt-session-tools] .xt-pill[data-selected='true'] {
+  background-color: rgba(108, 166, 232, 0.14);
+  border-color: rgba(108, 166, 232, 0.52);
+  color: #8ec0f7;
+}
+
+.dark [data-xt-session-tools] .xt-group-box {
+  background-color: #1d2026;
+  border-color: #2b303b;
+}
+
+.dark [data-xt-session-tools] .xt-row {
+  background-color: transparent;
+  border-color: #2b303b;
+}
+
+.dark [data-xt-session-tools] .xt-row:hover {
+  background-color: #242831;
+}
+
+.dark [data-xt-session-tools] .xt-row[data-active='true'] {
+  background-color: rgba(77, 184, 138, 0.13);
+  box-shadow: inset 3.5px 0 0 #4db88a;
+}
+
+.dark [data-xt-session-tools] .xt-row-title {
+  color: #d6dce6;
+}
+
+.dark [data-xt-session-tools] .xt-row[data-active='true'] .xt-row-title {
+  color: #8adab5;
+}
+
+.dark [data-xt-session-tools] .xt-badge-current {
+  background-color: #368f6a;
+  color: #eafcf3;
+}
+
+.dark [data-xt-session-tools] .xt-track {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+[data-xt-session-tools] .xt-rank-1 {
+  background-color: var(--xt-tone);
+  color: var(--xt-rank1-fg);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--xt-tone) 18%, transparent);
+}
+
+[data-xt-session-tools] .xt-rank-top {
+  color: var(--xt-tone);
+  background-color: color-mix(in srgb, var(--xt-tone) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--xt-tone) 42%, transparent);
+}
+
+[data-xt-session-tools] .xt-rank-rest {
+  color: var(--xt-tone);
+  background-color: color-mix(in srgb, var(--xt-tone) 10%, transparent);
+}

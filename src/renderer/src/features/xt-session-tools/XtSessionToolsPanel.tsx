@@ -4,6 +4,7 @@ import { XtModeControls } from './components/XtModeControls'
 import { XtQuickToolsDrawer } from './components/XtQuickToolsDrawer'
 import { XtSessionRow } from './components/XtSessionRow'
 import { XtSettingsPanel } from './components/XtSettingsPanel'
+import './components/xt-theme.css'
 import { useXtSessions } from './hooks/use-xt-sessions'
 
 export function XtSessionToolsPanel(): React.JSX.Element {
@@ -120,7 +121,7 @@ export function XtSessionToolsPanel(): React.JSX.Element {
                 </span>
                 <span className="shrink-0">{group.items.length}</span>
               </div>
-              <div className="overflow-hidden rounded-lg border border-border/80 bg-background">
+              <div className="xt-group-box overflow-hidden rounded-lg border border-border/80 bg-background">
                 {group.items.map((item) => (
                   <XtSessionRow
                     key={`${group.key}:${item.id}`}

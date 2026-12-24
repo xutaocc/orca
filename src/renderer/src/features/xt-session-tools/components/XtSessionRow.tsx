@@ -12,32 +12,9 @@ type XtSessionRowProps = {
   onOpen: (item: XtSessionItem) => void
 }
 
-function toneColor(item: XtSessionItem, mode: XtHistoryMode): string {
-  if (item.isBot) {
-    if (mode === 'done') {
-      return '#04786d'
-    }
-    if (mode === 'operation') {
-      return '#b32960'
-    }
-    return '#ae490e'
-  }
-  if (item.isRemote) {
-    if (mode === 'done') {
-      return '#4c50c8'
-    }
-    if (mode === 'operation') {
-      return '#006d77'
-    }
-    return '#a12c78'
-  }
-  if (mode === 'done') {
-    return '#15803d'
-  }
-  if (mode === 'operation') {
-    return '#4f46e5'
-  }
-  return '#1866bd'
+function toneVar(item: XtSessionItem, mode: XtHistoryMode): string {
+  const category = item.isBot ? 'bot' : item.isRemote ? 'remote' : 'local'
+  return `var(--xt-tone-${category}-${mode})`
 }
 
 function statusBadge(item: XtSessionItem): { text: string; className: string } | null {
@@ -69,7 +46,7 @@ export function XtSessionRow({
   const relTime = formatRelativeTime(item.lastVisitedAt ?? item.updatedAt, now)
   const duration = formatDurationCompact(item.durationMs)
   const displayRank = rank ?? item.rank
-  const tone = toneColor(item, mode)
+  const tone = toneVar(item, mode)
   const percent = item.percent ?? null
   const strength = item.strength ?? 1
 
@@ -77,7 +54,9 @@ export function XtSessionRow({
     <button
       type="button"
       onClick={() => onOpen(item)}
-      className={`group block w-full overflow-hidden text-left transition-colors ${
+      data-active={item.isActive ? 'true' : undefined}
+      style={{ '--xt-tone': tone } as React.CSSProperties}
+      className={`xt-row group block w-full overflow-hidden text-left transition-colors ${
         grouped ? 'border-b border-border/80 last:border-b-0' : 'rounded-md border border-border/80'
       } ${
         item.isActive
@@ -99,7 +78,7 @@ export function XtSessionRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             {item.isActive ? (
-              <span className="shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
+              <span className="xt-badge-current shrink-0 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white">
                 当前
               </span>
             ) : null}
@@ -111,7 +90,7 @@ export function XtSessionRow({
               </span>
             ) : null}
             <span
-              className={`truncate text-xs ${
+              className={`xt-row-title truncate text-xs ${
                 item.isActive
                   ? 'font-bold text-emerald-700 dark:text-emerald-300'
                   : 'font-medium text-foreground'
@@ -133,28 +112,19 @@ export function XtSessionRow({
         </div>
         {typeof displayRank === 'number' ? (
           <span
-            style={
-              displayRank === 1
-                ? { backgroundColor: tone, color: '#ffffff', boxShadow: `0 0 0 2px ${tone}26` }
-                : displayRank <= 3
-                  ? {
-                      color: tone,
-                      backgroundColor: `${tone}1a`,
-                      boxShadow: `inset 0 0 0 1px ${tone}66`
-                    }
-                  : { color: tone, backgroundColor: `${tone}18` }
-            }
-            className="flex size-[23px] shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums"
+            className={`flex size-[23px] shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+              displayRank === 1 ? 'xt-rank-1' : displayRank <= 3 ? 'xt-rank-top' : 'xt-rank-rest'
+            }`}
           >
             {displayRank}
           </span>
         ) : null}
       </div>
       {percent !== null ? (
-        <div className="h-[3px] w-full bg-muted/40">
+        <div className="xt-track h-[3px] w-full bg-muted/40">
           <div
             className="h-full transition-[width] duration-200"
-            style={{ width: `${percent}%`, backgroundColor: tone, opacity: strength }}
+            style={{ width: `${percent}%`, backgroundColor: 'var(--xt-tone)', opacity: strength }}
           />
         </div>
       ) : null}

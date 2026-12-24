@@ -34,8 +34,9 @@ export function XtModeControls({
               <button
                 key={entry.id}
                 type="button"
+                data-selected={selected ? 'true' : undefined}
                 onClick={() => onChangeMode(entry.id)}
-                className={`flex items-center gap-1 rounded-md border px-1.5 py-1 text-2xs font-medium transition-colors ${
+                className={`xt-pill flex items-center gap-1 rounded-md border px-1.5 py-1 text-2xs font-medium transition-colors ${
                   selected
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -63,8 +64,9 @@ export function XtModeControls({
               <button
                 key={count}
                 type="button"
+                data-selected={selected ? 'true' : undefined}
                 onClick={() => onChangeLimit(count)}
-                className={`min-w-5 rounded border px-1 py-0.5 text-2xs font-medium transition-colors ${
+                className={`xt-pill min-w-5 rounded border px-1 py-0.5 text-2xs font-medium transition-colors ${
                   selected
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
