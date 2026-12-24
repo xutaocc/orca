@@ -1,5 +1,11 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { useState } from 'react'
 import { openXtSession } from './navigation/xt-session-navigation'
+import {
+  readXtRecentSessions,
+  rememberXtSession,
+  type XtRecentSession
+} from './history/xt-session-history'
 import { openBotHomeTab } from '@/lib/bot-home-open'
 import { readBots } from '@/lib/bot-catalog'
 
@@ -8,6 +14,16 @@ export function XtSessionToolsPanel(): React.JSX.Element {
   const activeTabId = useAppStoreKey('activeTabId')
   const unifiedTabsByWorktree = useAppStoreKey('unifiedTabsByWorktree')
   const bots = readBots().slice(0, 20)
+  const [recent, setRecent] = useState<XtRecentSession[]>(readXtRecentSessions)
+  const activate = (sessionId: string, title: string): void => {
+    if (!workspaceId) {
+      return
+    }
+    const result = openXtSession({ workspaceId, sessionId, title })
+    if (result.opened) {
+      setRecent(rememberXtSession({ id: sessionId, workspaceId, title }))
+    }
+  }
   const sessions =
     (workspaceId ? unifiedTabsByWorktree[workspaceId] : [])
       ?.filter((tab) => tab.contentType === 'agent-session')
@@ -51,7 +67,7 @@ export function XtSessionToolsPanel(): React.JSX.Element {
               className={`rounded-md border px-3 py-2 text-left text-sm ${session.active ? 'bg-muted' : 'hover:bg-muted'}`}
               onClick={() => {
                 if (workspaceId) {
-                  openXtSession({ workspaceId, sessionId: session.id, title: session.title })
+                  activate(session.id, session.title)
                 }
               }}
             >
@@ -61,6 +77,26 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           ))
         ) : (
           <p className="text-xs text-muted-foreground">当前工作区暂无可激活会话</p>
+        )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-xs font-medium text-muted-foreground">最近访问</h3>
+        {recent.length ? (
+          recent.map((session) => (
+            <button
+              key={`${session.workspaceId}:${session.id}`}
+              type="button"
+              className="rounded-md border px-3 py-2 text-left text-sm hover:bg-muted"
+              onClick={() => activate(session.id, session.title)}
+            >
+              <span className="block truncate">{session.title}</span>
+              <span className="block text-xs text-muted-foreground">
+                {new Date(session.visitedAt).toLocaleString()}
+              </span>
+            </button>
+          ))
+        ) : (
+          <p className="text-xs text-muted-foreground">暂无最近访问会话</p>
         )}
       </div>
       <div className="flex flex-col gap-1">
