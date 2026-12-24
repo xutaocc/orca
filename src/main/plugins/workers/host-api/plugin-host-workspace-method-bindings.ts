@@ -58,7 +58,7 @@ export const PLUGIN_WORKSPACE_ACTION_HANDLERS = {
     const scope = parseWorkspaceKey(workspaceId)
     if (scope?.type === 'folder') {
       ctx.scope.assertActive()
-      await pluginHostRenderer(ctx.services).openFolderWorkspace(scope.folderWorkspaceId)
+      await renderer(ctx.services).openFolderWorkspace(scope.folderWorkspaceId)
     }
     await effect(ctx, 'session.tabs.activate', {
       worktree: workspaceSelector(workspaceId),
