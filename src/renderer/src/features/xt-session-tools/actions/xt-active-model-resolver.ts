@@ -2,6 +2,7 @@ import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
 } from '@/components/native-chat/drafts/native-chat-composer-draft-store'
+import { structuredAgentSessionDraftScopeKey } from '@/components/native-chat/drafts/native-chat-draft-scope'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-address'
@@ -64,6 +65,12 @@ export function readActiveComposerDraft(session: XtSessionItem | null): string {
   if (!session) {
     return ''
   }
+  const bySessionScope = readNativeChatComposerDraft(
+    structuredAgentSessionDraftScopeKey(session.id)
+  ).text.trim()
+  if (bySessionScope) {
+    return bySessionScope
+  }
   const byChatKey = readNativeChatComposerDraft(chatPaneKey(session.id)).text.trim()
   if (byChatKey) {
     return byChatKey
@@ -78,7 +85,11 @@ export function fillActiveComposerDraft(session: XtSessionItem | null, text: str
   if (!session) {
     return false
   }
-  updateNativeChatComposerDraft(chatPaneKey(session.id), { text }, 'immediate')
+  updateNativeChatComposerDraft(
+    structuredAgentSessionDraftScopeKey(session.id),
+    { text },
+    'immediate'
+  )
   return true
 }
 
