@@ -85,7 +85,7 @@ This branch is `myxt-main-261224`, based on `origin/main`. Keep this section cur
 - `9709579ddd4` marks structured session activation as caller navigation with user intent in `src/main/plugins/workers/host-api/plugin-host-workspace-method-bindings.ts`. Preserve upstream activation semantics and reapply only the `navigation: 'caller'` and `intent: 'user'` fields if the binding changes upstream.
 - `c2db04bdd80` adds the read-only `重制版` label to `src/renderer/src/components/sidebar/chrome/HelpMenuItems.tsx`. It uses the `Tag` icon and i18n fallbacks. Preserve upstream menu actions and reapply this as a final menu item if the component is reorganized.
 - `ed2ff298d11` documents the verified macOS ARM64 build procedure in `AGENTS.md`. Keep this section when rebasing and append later build discoveries instead of replacing it.
-- `6cf8371d83f` makes custom macOS builds configurable through `ORCA_CUSTOM_APP_NAME` and `ORCA_CUSTOM_APP_ID` in `config/electron-builder.config.cjs`. The current custom build uses `myOrca` and `com.tangsen.myorca`, which must remain distinct from the upstream `Orca` identity to avoid macOS TCC and single-instance collisions.
+- `6cf8371d83f` makes custom macOS builds configurable through `ORCA_CUSTOM_APP_NAME` and `ORCA_CUSTOM_APP_ID` in `config/electron-builder.config.cjs`. The current custom build uses `myOrca` and `com.tangsen.myorca`, which must remain distinct from the upstream `Orca` identity to avoid macOS TCC and single-instance collisions. The ad-hoc signature must also use `com.tangsen.myorca` as its identifier, and the resulting `myOrca.app` must be granted Accessibility and Automation permissions separately from the upstream app.
 
 ## Upstream synchronization
 
