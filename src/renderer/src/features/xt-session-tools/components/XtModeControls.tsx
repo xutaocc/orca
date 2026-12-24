@@ -26,7 +26,7 @@ export function XtModeControls({
 }: XtModeControlsProps): React.JSX.Element {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1">
         <div className="flex flex-wrap items-center gap-1">
           {MODES.map((entry) => {
             const selected = settings.mode === entry.id
@@ -35,7 +35,7 @@ export function XtModeControls({
                 key={entry.id}
                 type="button"
                 onClick={() => onChangeMode(entry.id)}
-                className={`flex items-center gap-1 rounded-md border px-2 py-1 text-2xs font-medium transition-colors ${
+                className={`flex items-center gap-1 rounded-md border px-1.5 py-1 text-2xs font-medium transition-colors ${
                   selected
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -49,7 +49,7 @@ export function XtModeControls({
             )
           })}
         </div>
-        <span className="shrink-0 text-2xs text-muted-foreground">
+        <span className="ml-auto shrink-0 text-2xs tabular-nums text-muted-foreground">
           {shownCount} / {settings.limit}
         </span>
       </div>
@@ -64,7 +64,7 @@ export function XtModeControls({
                 key={count}
                 type="button"
                 onClick={() => onChangeLimit(count)}
-                className={`min-w-6 rounded border px-1.5 py-0.5 text-2xs font-medium transition-colors ${
+                className={`min-w-5 rounded border px-1 py-0.5 text-2xs font-medium transition-colors ${
                   selected
                     ? 'border-primary bg-primary/10 text-primary'
                     : 'border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -79,7 +79,7 @@ export function XtModeControls({
           <button
             type="button"
             onClick={onClearVisitHistory}
-            className="text-2xs text-muted-foreground transition-colors hover:text-foreground"
+            className="ml-auto shrink-0 text-2xs text-muted-foreground transition-colors hover:text-foreground"
           >
             清空
           </button>

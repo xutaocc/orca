@@ -1,0 +1,154 @@
+import {
+  parseExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
+import type {
+  XtHistoryMode,
+  XtSessionGroup,
+  XtSessionItem,
+  XtSessionStatus
+} from './xt-session-target'
+
+export function resolveTabTitle(tab: Tab): string {
+  const candidates = [tab.customLabel, tab.aiVaultTitle?.title, tab.generatedLabel, tab.label]
+  for (const candidate of candidates) {
+    const trimmed = candidate?.trim()
+    if (trimmed) {
+      return trimmed
+    }
+  }
+  return '未命名会话'
+}
+
+export function formatShortSessionId(sessionId: string): string {
+  const clean = sessionId.replace(/[^a-zA-Z0-9]/g, '')
+  return clean.length > 5 ? clean.slice(-5) : clean || sessionId.slice(0, 5)
+}
+
+export function isRemoteExecutionHost(hostId: ExecutionHostId): boolean {
+  const parsed = parseExecutionHostId(hostId)
+  if (!parsed || parsed.kind === 'local') {
+    return false
+  }
+  // In web-client mode, `runtime:web-*` is the connected primary Orca host rather than a remote peer.
+  if (parsed.kind === 'runtime' && parsed.environmentId.startsWith('web-')) {
+    return false
+  }
+  return true
+}
+
+export function formatHostLabel(hostId: ExecutionHostId): string | null {
+  if (!isRemoteExecutionHost(hostId)) {
+    return null
+  }
+  const parsed = parseExecutionHostId(hostId)
+  if (!parsed || parsed.kind === 'local') {
+    return null
+  }
+  return parsed.kind === 'runtime' ? parsed.environmentId : parsed.targetId
+}
+
+function groupSessions(items: XtSessionItem[]): XtSessionGroup[] {
+  const groups = new Map<string, XtSessionGroup>()
+  for (const item of items) {
+    const normalizedHostKey = item.isRemote ? item.hostId : 'local'
+    const key = item.isBot
+      ? `bot:${normalizedHostKey}`
+      : `${normalizedHostKey}::${item.workspaceId}`
+    const existing = groups.get(key)
+    if (existing) {
+      existing.items.push(item)
+      continue
+    }
+    groups.set(key, {
+      key,
+      label: item.isBot ? 'Bots' : item.workspaceLabel,
+      hostLabel: item.hostLabel,
+      isBot: item.isBot,
+      isRemote: item.isRemote,
+      items: [item]
+    })
+  }
+  return Array.from(groups.values())
+}
+
+export function rankAndGroupXtSessions(
+  visible: readonly XtSessionItem[],
+  mode: XtHistoryMode,
+  limitInput: number
+): {
+  pinnedItems: XtSessionItem[]
+  historyGroups: XtSessionGroup[]
+  shownCount: number
+  totalCandidateCount: number
+} {
+  const pinnedRank = (status: XtSessionStatus): number => {
+    if (status === 'waiting' || status === 'blocked') {
+      return 0
+    }
+    if (status === 'working') {
+      return 1
+    }
+    return 2
+  }
+
+  const pinnedItems = visible
+    .filter(
+      (item) => item.status === 'waiting' || item.status === 'blocked' || item.status === 'working'
+    )
+    .sort((a, b) => pinnedRank(a.status) - pinnedRank(b.status) || b.updatedAt - a.updatedAt)
+
+  const categoryRank = (item: XtSessionItem): number => {
+    if (item.isBot) {
+      return 0
+    }
+    if (!item.isRemote) {
+      return 1
+    }
+    return 2
+  }
+  const sidebarOrdered = [...visible].sort(
+    (a, b) => categoryRank(a) - categoryRank(b) || a.sortOrder - b.sortOrder
+  )
+
+  const modeTimestamp = (item: XtSessionItem): number => {
+    if (mode === 'done') {
+      return item.status === 'done' || item.completedAt !== null
+        ? (item.completedAt ?? item.updatedAt)
+        : 0
+    }
+    if (mode === 'operation') {
+      return item.updatedAt
+    }
+    return item.lastVisitedAt ?? 0
+  }
+
+  const eligible = sidebarOrdered.filter((item) => modeTimestamp(item) > 0)
+  const limit = Math.max(1, limitInput)
+  const topRecent = [...eligible]
+    .sort((a, b) => modeTimestamp(b) - modeTimestamp(a))
+    .slice(0, limit)
+  const rankByItem = new Map<XtSessionItem, number>(topRecent.map((item, index) => [item, index]))
+
+  const rankedInSidebarOrder: XtSessionItem[] = []
+  for (const item of eligible) {
+    const index = rankByItem.get(item)
+    if (index === undefined) {
+      continue
+    }
+    rankedInSidebarOrder.push({
+      ...item,
+      rank: index + 1,
+      percent: Math.round((100 * (limit - index)) / limit),
+      strength: limit === 1 ? 1 : 1 - (0.7 * index) / (limit - 1)
+    })
+  }
+
+  return {
+    pinnedItems,
+    historyGroups: groupSessions(rankedInSidebarOrder),
+    shownCount: rankedInSidebarOrder.length,
+    totalCandidateCount: eligible.length
+  }
+}

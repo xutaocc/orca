@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { openBotHomeTab } from '@/lib/bot-home-open'
 import { XtActiveHeader, type XtActiveToolMode } from './components/XtActiveHeader'
 import { XtModeControls } from './components/XtModeControls'
 import { XtQuickToolsDrawer } from './components/XtQuickToolsDrawer'
@@ -91,6 +90,7 @@ export function XtSessionToolsPanel(): React.JSX.Element {
               <XtSessionRow
                 key={`pinned:${item.workspaceId}:${item.id}`}
                 item={item}
+                mode={settings.mode}
                 now={now}
                 showWorkspace
                 onOpen={(target) => void openItem(target)}
@@ -120,13 +120,14 @@ export function XtSessionToolsPanel(): React.JSX.Element {
                 </span>
                 <span className="shrink-0">{group.items.length}</span>
               </div>
-              <div className="flex flex-col gap-1">
-                {group.items.map((item, index) => (
+              <div className="overflow-hidden rounded-lg border border-border/80 bg-background">
+                {group.items.map((item) => (
                   <XtSessionRow
                     key={`${group.key}:${item.id}`}
                     item={item}
-                    rank={index + 1}
+                    mode={settings.mode}
                     now={now}
+                    grouped
                     onOpen={(target) => void openItem(target)}
                   />
                 ))}
@@ -143,27 +144,6 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           </div>
         )}
       </div>
-
-      {settings.includeBots && bots.length > 0 ? (
-        <div className="flex flex-col gap-1.5 border-t border-border pt-2.5">
-          <div className="flex items-center justify-between text-2xs font-medium text-muted-foreground">
-            <span>Bot 快捷入口</span>
-            <span>{bots.length}</span>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {bots.slice(0, 20).map((bot) => (
-              <button
-                key={`${bot.hostId}:${bot.id}`}
-                type="button"
-                className="rounded-md border border-border bg-background px-2 py-1 text-2xs text-foreground transition-colors hover:bg-muted"
-                onClick={() => void openBotHomeTab(bot)}
-              >
-                {bot.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : null}
     </section>
   )
 }

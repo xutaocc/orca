@@ -1,11 +1,13 @@
+import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import {
   activateStructuredAgentSessionById,
   activateStructuredAgentSessionTab
 } from '@/lib/agent-session/structured-agent-session-tab-activation'
-import { openBotSession } from '@/components/bots/bot-session-open'
 import { openBotHomeTab, readBots } from '@/lib/bot-catalog'
+import { selectFocusedChatTab } from '@/lib/focused-chat-workers'
 import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
+import { requestScrollToCurrentWorkspaceReveal } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
@@ -34,11 +36,15 @@ export async function openXtSession(target: XtSessionTarget): Promise<XtNavigati
 
   const matchedBot = findMatchingBot(target)
   if (matchedBot) {
-    if (target.sessionId) {
-      openBotSession(matchedBot, target.sessionId, target.workspaceId)
-    } else {
-      await openBotHomeTab(matchedBot)
-    }
+    await openBotHomeTab(matchedBot)
+    const botWorkspaceId = folderWorkspaceKey(matchedBot.folderWorkspaceId)
+    window.requestAnimationFrame(() => {
+      requestScrollToCurrentWorkspaceReveal({ highlight: true })
+      const focused = selectFocusedChatTab(useAppStore.getState(), botWorkspaceId)
+      if (focused) {
+        requestNativeChatComposerFocus(focused.id, { revealDraft: true })
+      }
+    })
     return { opened: true, path: 'bot' }
   }
 

@@ -24,6 +24,11 @@ export function resolveRightSidebarEffectiveTab({
   const isVisible = (tab: ActiveRightSidebarTab): boolean =>
     visibleItems.some((item) => item.id === tab)
 
+  // Keep XT Session Tools pinned across Bot and folder workspace switches once explicitly selected.
+  if (normalizedActiveTab === 'xt-session-tools' && isVisible('xt-session-tools')) {
+    return 'xt-session-tools'
+  }
+
   if (activeFolderWorkspaceKey && rememberedFolderTab && isVisible(rememberedFolderTab)) {
     return rememberedFolderTab
   }

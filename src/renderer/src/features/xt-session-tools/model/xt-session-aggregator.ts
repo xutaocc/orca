@@ -3,7 +3,6 @@ import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-
 import type { Bot } from '../../../../../shared/bot-types'
 import {
   LOCAL_EXECUTION_HOST_ID,
-  parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
@@ -18,6 +17,15 @@ import type {
   XtSessionStatus,
   XtSettings
 } from './xt-session-target'
+import {
+  formatHostLabel,
+  formatShortSessionId,
+  isRemoteExecutionHost,
+  rankAndGroupXtSessions,
+  resolveTabTitle
+} from './xt-session-ranking'
+
+export { formatHostLabel, formatShortSessionId, isRemoteExecutionHost, resolveTabTitle }
 
 export type XtAggregationInputs = {
   unifiedTabsByWorktree: Readonly<Record<string, readonly Tab[]>>
@@ -46,35 +54,13 @@ type WorkspaceMeta = {
   hostId: ExecutionHostId
   isBot: boolean
   botId: string | null
-}
-
-export function resolveTabTitle(tab: Tab): string {
-  const candidates = [tab.customLabel, tab.aiVaultTitle?.title, tab.generatedLabel, tab.label]
-  for (const candidate of candidates) {
-    const trimmed = candidate?.trim()
-    if (trimmed) {
-      return trimmed
-    }
-  }
-  return '未命名会话'
-}
-
-export function formatShortSessionId(sessionId: string): string {
-  const clean = sessionId.replace(/[^a-zA-Z0-9]/g, '')
-  return clean.length > 5 ? clean.slice(-5) : clean || sessionId.slice(0, 5)
-}
-
-export function formatHostLabel(hostId: ExecutionHostId): string | null {
-  const parsed = parseExecutionHostId(hostId)
-  if (!parsed || parsed.kind === 'local') {
-    return null
-  }
-  return parsed.kind === 'runtime' ? parsed.environmentId : parsed.targetId
+  order: number
 }
 
 function buildWorkspaceIndex(inputs: XtAggregationInputs): Map<string, WorkspaceMeta> {
   const map = new Map<string, WorkspaceMeta>()
   const repoById = new Map<string, Repo>()
+  let order = 0
   for (const repo of inputs.repos) {
     repoById.set(repo.id, repo)
   }
@@ -85,7 +71,8 @@ function buildWorkspaceIndex(inputs: XtAggregationInputs): Map<string, Workspace
       const wtName = wt.displayName?.trim() || wt.branch?.trim() || wt.id
       const label = repoName && repoName !== wtName ? `${repoName} · ${wtName}` : wtName
       const hostId = (repo?.executionHostId ?? LOCAL_EXECUTION_HOST_ID) as ExecutionHostId
-      map.set(wt.id, { label, hostId, isBot: false, botId: null })
+      map.set(wt.id, { label, hostId, isBot: false, botId: null, order })
+      order += 1
     }
   }
   for (const folder of inputs.folderWorkspaces) {
@@ -95,8 +82,10 @@ function buildWorkspaceIndex(inputs: XtAggregationInputs): Map<string, Workspace
       label: folder.name?.trim() || folder.folderPath || folder.id,
       hostId,
       isBot: false,
-      botId: null
+      botId: null,
+      order
     })
+    order += 1
   }
   for (const bot of inputs.bots) {
     const key = folderWorkspaceKey(bot.folderWorkspaceId)
@@ -104,8 +93,10 @@ function buildWorkspaceIndex(inputs: XtAggregationInputs): Map<string, Workspace
       label: bot.name?.trim() || 'Bot',
       hostId: bot.hostId,
       isBot: true,
-      botId: bot.id
+      botId: bot.id,
+      order
     })
+    order += 1
   }
   return map
 }
@@ -134,27 +125,6 @@ function computeDurationMs(entry: AgentStatusEntry | undefined, now: number): nu
   return null
 }
 
-function groupSessions(items: XtSessionItem[]): XtSessionGroup[] {
-  const groups = new Map<string, XtSessionGroup>()
-  for (const item of items) {
-    const key = item.isBot ? `bot:${item.hostId}` : `${item.hostId}::${item.workspaceId}`
-    const existing = groups.get(key)
-    if (existing) {
-      existing.items.push(item)
-      continue
-    }
-    groups.set(key, {
-      key,
-      label: item.isBot ? 'Bots' : item.workspaceLabel,
-      hostLabel: item.hostLabel,
-      isBot: item.isBot,
-      isRemote: item.isRemote,
-      items: [item]
-    })
-  }
-  return Array.from(groups.values())
-}
-
 export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView {
   const workspaceIndex = buildWorkspaceIndex(inputs)
   const recentMap = new Map<string, XtRecentSession>()
@@ -164,17 +134,83 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
 
   const allByKey = new Map<string, XtSessionItem>()
   let activeSession: XtSessionItem | null = null
+  let fallbackOrder = 10_000
 
   for (const [workspaceId, tabs] of Object.entries(inputs.unifiedTabsByWorktree)) {
     const wsMeta = workspaceIndex.get(workspaceId)
-    for (const tab of tabs) {
+    const wsOrder = wsMeta?.order ?? fallbackOrder
+    fallbackOrder += 1
+    if (wsMeta?.isBot) {
+      const sessionTabs = tabs.filter((tab) => tab.contentType === 'agent-session')
+      // Prefer the Bot's primary Home chat tab over internal auxiliary tabs such as Look around.
+      const primaryTab =
+        sessionTabs.find((tab) => tab.label?.trim().toLowerCase() === 'home') ??
+        sessionTabs.find((tab) => tab.label?.trim().toLowerCase() !== 'look around') ??
+        sessionTabs[0]
+      if (!primaryTab) {
+        continue
+      }
+      const hostId = (primaryTab.executionHostId ??
+        wsMeta.hostId ??
+        LOCAL_EXECUTION_HOST_ID) as ExecutionHostId
+      const statusEntry = inputs.agentStatusByPaneKey.get(chatPaneKey(primaryTab.entityId))
+      const status = mapStatus(statusEntry)
+      const botKey = `bot::${workspaceId}`
+      const recent =
+        recentMap.get(`${workspaceId}::${primaryTab.entityId}`) ??
+        inputs.recentSessions.find((entry) => entry.workspaceId === workspaceId)
+      const isActive =
+        workspaceId === inputs.activeWorktreeId &&
+        sessionTabs.some((tab) => tab.id === inputs.activeTabId)
+      const updatedAt = Math.max(
+        statusEntry?.updatedAt ?? 0,
+        primaryTab.lastFocusedAt ?? 0,
+        primaryTab.createdAt ?? 0,
+        recent?.visitedAt ?? 0
+      )
+      const completedAt =
+        status === 'done' ? (statusEntry?.turnEndedAt ?? statusEntry?.updatedAt ?? null) : null
+      const item: XtSessionItem = {
+        id: primaryTab.entityId,
+        tabId: primaryTab.id,
+        workspaceId,
+        workspaceLabel: 'Bots',
+        hostId,
+        hostLabel: formatHostLabel(hostId),
+        isRemote: isRemoteExecutionHost(hostId),
+        isBot: true,
+        botId: wsMeta.botId,
+        title: wsMeta.label,
+        shortId: formatShortSessionId(primaryTab.entityId),
+        agentType: statusEntry?.agentType ?? primaryTab.agentSessionAgent ?? null,
+        model: statusEntry?.model ?? null,
+        status,
+        prompt: statusEntry?.prompt?.trim() ?? '',
+        updatedAt,
+        completedAt,
+        durationMs: computeDurationMs(statusEntry, inputs.now),
+        lastVisitedAt: recent?.visitedAt ?? primaryTab.lastFocusedAt ?? null,
+        isActive,
+        rank: null,
+        percent: null,
+        strength: null,
+        sortOrder: wsOrder * 1000
+      }
+      allByKey.set(botKey, item)
+      if (isActive) {
+        activeSession = item
+      }
+      continue
+    }
+    for (let tabIndex = 0; tabIndex < tabs.length; tabIndex += 1) {
+      const tab = tabs[tabIndex]
       if (tab.contentType !== 'agent-session') {
         continue
       }
       const hostId = (tab.executionHostId ??
         wsMeta?.hostId ??
         LOCAL_EXECUTION_HOST_ID) as ExecutionHostId
-      const isRemote = hostId !== LOCAL_EXECUTION_HOST_ID
+      const isRemote = isRemoteExecutionHost(hostId)
       const isBot = wsMeta?.isBot ?? false
       const statusEntry = inputs.agentStatusByPaneKey.get(chatPaneKey(tab.entityId))
       const status = mapStatus(statusEntry)
@@ -209,7 +245,11 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         completedAt,
         durationMs: computeDurationMs(statusEntry, inputs.now),
         lastVisitedAt: recent?.visitedAt ?? tab.lastFocusedAt ?? null,
-        isActive
+        isActive,
+        rank: null,
+        percent: null,
+        strength: null,
+        sortOrder: wsOrder * 1000 + (Number.isFinite(tab.sortOrder) ? tab.sortOrder : tabIndex)
       }
       allByKey.set(key, item)
       if (isActive) {
@@ -220,25 +260,27 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
 
   // Merge persisted visit history entries even if their tabs are currently closed.
   for (const recent of inputs.recentSessions) {
-    const key = `${recent.workspaceId}::${recent.id}`
+    const wsMeta = workspaceIndex.get(recent.workspaceId)
+    const hostId = (recent.hostId ?? wsMeta?.hostId ?? LOCAL_EXECUTION_HOST_ID) as ExecutionHostId
+    const isRemote = isRemoteExecutionHost(hostId)
+    const isBot = Boolean(recent.botId || wsMeta?.isBot)
+    const key = isBot ? `bot::${recent.workspaceId}` : `${recent.workspaceId}::${recent.id}`
     if (allByKey.has(key)) {
       continue
     }
-    const wsMeta = workspaceIndex.get(recent.workspaceId)
-    const hostId = (recent.hostId ?? wsMeta?.hostId ?? LOCAL_EXECUTION_HOST_ID) as ExecutionHostId
-    const isRemote = hostId !== LOCAL_EXECUTION_HOST_ID
-    const isBot = Boolean(recent.botId || wsMeta?.isBot)
+    const wsOrder = wsMeta?.order ?? fallbackOrder
+    fallbackOrder += 1
     allByKey.set(key, {
       id: recent.id,
       tabId: null,
       workspaceId: recent.workspaceId,
-      workspaceLabel: recent.workspaceLabel || wsMeta?.label || recent.workspaceId,
+      workspaceLabel: isBot ? 'Bots' : recent.workspaceLabel || wsMeta?.label || recent.workspaceId,
       hostId,
       hostLabel: formatHostLabel(hostId),
       isRemote,
       isBot,
       botId: recent.botId ?? wsMeta?.botId ?? null,
-      title: recent.title || '未命名会话',
+      title: isBot ? wsMeta?.label || recent.title || 'Bot' : recent.title || '未命名会话',
       shortId: formatShortSessionId(recent.id),
       agentType: null,
       model: null,
@@ -248,7 +290,11 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
       completedAt: null,
       durationMs: null,
       lastVisitedAt: recent.visitedAt,
-      isActive: false
+      isActive: false,
+      rank: null,
+      percent: null,
+      strength: null,
+      sortOrder: wsOrder * 1000 + 999
     })
   }
 
@@ -262,41 +308,8 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
     return true
   })
 
-  const pinnedRank = (status: XtSessionStatus): number => {
-    if (status === 'waiting' || status === 'blocked') {
-      return 0
-    }
-    if (status === 'working') {
-      return 1
-    }
-    return 2
-  }
-
-  const pinnedItems = visible
-    .filter(
-      (item) => item.status === 'waiting' || item.status === 'blocked' || item.status === 'working'
-    )
-    .sort((a, b) => pinnedRank(a.status) - pinnedRank(b.status) || b.updatedAt - a.updatedAt)
-
-  let candidates: XtSessionItem[]
-  if (inputs.settings.mode === 'done') {
-    candidates = visible
-      .filter((item) => item.status === 'done' || item.completedAt !== null)
-      .sort((a, b) => (b.completedAt ?? b.updatedAt) - (a.completedAt ?? a.updatedAt))
-  } else if (inputs.settings.mode === 'operation') {
-    candidates = [...visible].sort((a, b) => b.updatedAt - a.updatedAt)
-  } else {
-    candidates = visible
-      .filter((item) => item.lastVisitedAt !== null)
-      .sort((a, b) => (b.lastVisitedAt ?? 0) - (a.lastVisitedAt ?? 0))
-  }
-
-  const limited = candidates.slice(0, inputs.settings.limit)
   return {
     activeSession,
-    pinnedItems,
-    historyGroups: groupSessions(limited),
-    shownCount: limited.length,
-    totalCandidateCount: candidates.length
+    ...rankAndGroupXtSessions(visible, inputs.settings.mode, inputs.settings.limit)
   }
 }

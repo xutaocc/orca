@@ -30,11 +30,23 @@ export function useXtSessions(): {
 } {
   const activeWorktreeId = useAppStoreKey('activeWorktreeId')
   const activeTabId = useAppStoreKey('activeTabId')
+  const groupsByWorktree = useAppStoreKey('groupsByWorktree')
+  const activeGroupIdByWorktree = useAppStoreKey('activeGroupIdByWorktree')
   const unifiedTabsByWorktree = useAppStoreKey('unifiedTabsByWorktree')
   const repos = useAppStoreKey('repos')
   const worktreesByRepo = useAppStoreKey('worktreesByRepo')
   const folderWorkspaces = useAppStoreKey('folderWorkspaces')
   const agentStatusByPaneKey = useAppStoreKey('agentStatusByPaneKey')
+
+  const focusedTabId = useMemo(() => {
+    if (!activeWorktreeId) {
+      return activeTabId
+    }
+    const groups = groupsByWorktree[activeWorktreeId]
+    const groupId = activeGroupIdByWorktree[activeWorktreeId] ?? groups?.[0]?.id
+    const groupActiveTabId = groups?.find((group) => group.id === groupId)?.activeTabId ?? null
+    return groupActiveTabId ?? activeTabId
+  }, [activeWorktreeId, activeTabId, groupsByWorktree, activeGroupIdByWorktree])
 
   const settings = useSyncExternalStore(subscribeXtSettings, readXtSettings, readXtSettings)
   const recentSessions = useSyncExternalStore(
@@ -57,7 +69,7 @@ export function useXtSessions(): {
         folderWorkspaces,
         bots,
         activeWorktreeId,
-        activeTabId,
+        activeTabId: focusedTabId,
         recentSessions,
         settings,
         now
@@ -70,7 +82,7 @@ export function useXtSessions(): {
       folderWorkspaces,
       bots,
       activeWorktreeId,
-      activeTabId,
+      focusedTabId,
       recentSessions,
       settings,
       now

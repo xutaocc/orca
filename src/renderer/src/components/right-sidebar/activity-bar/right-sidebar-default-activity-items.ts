@@ -113,7 +113,8 @@ export function getDefaultRightSidebarActivityItems({
       id: 'xt-session-tools',
       icon: Tags,
       title: 'XT 会话工具',
-      shortcut: ''
+      shortcut: '',
+      onBotPage: true
     },
     {
       id: 'workspaces',

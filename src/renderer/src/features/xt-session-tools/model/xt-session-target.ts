@@ -49,6 +49,10 @@ export type XtSessionItem = {
   durationMs: number | null
   lastVisitedAt: number | null
   isActive: boolean
+  rank: number | null
+  percent: number | null
+  strength: number | null
+  sortOrder: number
 }
 
 export type XtSessionGroup = {

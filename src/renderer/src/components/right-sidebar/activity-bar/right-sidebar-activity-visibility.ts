@@ -28,7 +28,7 @@ export function getVisibleRightSidebarActivityItems(
 ): ActivityBarItem[] {
   if (isGroupHome) {
     // Plugin panels are app-wide. A group's own folder has no useful workspace panels.
-    return items.filter((item) => item.botOnly || item.pluginKey)
+    return items.filter((item) => item.botOnly || item.pluginKey || item.id === 'xt-session-tools')
   }
   if (isBot) {
     // A bot's own tabs lead; Files comes last.
