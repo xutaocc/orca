@@ -75,6 +75,23 @@ The following notes come from a verified Apple Silicon build on macOS.
 - Local builds have no Apple Developer identity. Electron Builder may skip outer application signing. For a local-only artifact, ad-hoc sign the final app with `codesign --force --deep --sign - path/to/Orca.app`, then verify it with `codesign --verify --deep --strict`. This is not Apple notarization.
 - Verify the final artifact before handing it off. Check the main binary with `file`, run `hdiutil verify` on the DMG, run `unzip -tq` on the ZIP, and confirm the packaged Rust terminal host smoke check passed. Do not distribute an app after a failed `verify-packaged-rust-terminal-host` check.
 
+# Windows x64 Desktop Builds
+
+The following notes come from verified Windows 11 x64 desktop builds and NSIS packaging.
+
+- Reuse the isolated build toolchain and caches in `C:\orca-build-seanettle` by dot-sourcing its environment script in PowerShell before running build commands:
+  `$b = 'C:\orca-build-seanettle'; . "$b\env.ps1"`
+- That environment provides Node 24 (`node-v24.24.0-win-x64`), `pnpm` with shared store/cache (`PNPM_CONFIG_STORE_DIR`, `PNPM_CONFIG_CACHE_DIR`), Rust (`CARGO_HOME`, `RUSTUP_HOME`, `CARGO_BUILD_JOBS=4`), VS Build Tools (`VS`), Python (`npm_config_python`), `ORCA_BACKGROUND_LAUNCH=1`, and local Electron / `electron-builder` caches (`ELECTRON_CACHE`, `ELECTRON_BUILDER_CACHE`).
+- Close any running `Orca.exe` launched from `dist\win-unpacked\` before packaging (`Get-Process -Name Orca -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\dist\*' }`). Windows file locks prevent `electron-builder` from overwriting `dist\win-unpacked`.
+- Verified build and packaging sequence:
+  1. Build desktop assets (and typecheck): `pnpm run build:desktop` (or `pnpm run build:desktop:assets` for incremental JS/renderer/main rebuilds after targeted checks pass; ~2 min).
+  2. Ensure Electron native runtime: `pnpm run ensure:electron-runtime`.
+  3. Package unpacked app and NSIS installer using the local Electron distribution cache:
+     `pnpm exec electron-builder --config config/electron-builder.config.cjs --win "-c.electronDist=$b"`
+- Passing `-c.electronDist=$b` avoids re-downloading the Electron binary zip. On cached rebuilds, `electron-builder`'s `beforeBuild` hook reuses compiled Rust helpers (`orca-sidecar.exe`, `orca-terminal-host.exe`, `orca.exe`, `orca-administrator-restart.exe`, `orca-agent-hook.exe`) and shared `node-pty` / `@vscode/windows-process-tree` N-API builds (~2.2 min total).
+- Verify the packaging log reports `OK` for `verify-packaged-main-chunks`, `verify-packaged-node-pty` (ConPTY process-tree ownership), `verify-packaged-daemon-entry`, `verify-packaged-rust-terminal-host`, `generate-node-compile-cache`, and `verify-windows-installer-archive`.
+- Output artifacts are written to `dist\win-unpacked\Orca.exe` (portable) and `dist\orca-windows-setup.exe` (NSIS installer).
+
 # Custom Changes and Upstream Sync
 
 This branch is `myxt-main-261224`, based on `origin/main`. Keep this section current whenever the custom Orca branch changes. Each entry must name the commit, files, behavior, and upstream conflict boundary.
@@ -91,6 +108,7 @@ This branch is `myxt-main-261224`, based on `origin/main`. Keep this section cur
 - `ec5e5a30752` adds configurable multi-turn conversation context (`off` / `recent_1` / `recent_3` / `recent_5`) for XT prompt polish, next-step suggestion, and AI rename via `agentSession.history` with `nativeChat.readSession` fallback in `src/renderer/src/features/xt-session-tools/actions/xt-session-context-reader.ts`, `src/shared/xt-session-tools/xt-prompt-generation-types.ts`, and `src/main/xt-session-tools/xt-prompt-generation-ipc.ts`. Zero additional upstream entry-point files are touched.
 - `xt-session-tools` UI & Bot-jump polish aligns ranking/order and colored proportion bars with legacy `orca-plus` in `src/renderer/src/features/xt-session-tools/model/xt-session-ranking.ts`, collapses Bots to one Bot-named primary entry, reveals/focuses the Bot chat on jump, and keeps `xt-session-tools` visible and pinned on Bot pages via additive guards in `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-default-activity-items.ts`, `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-activity-visibility.ts`, and `src/renderer/src/components/right-sidebar/activity-bar/right-sidebar-effective-tab.ts`.
 - `xt-session-tools` 1-click lowest-effort actions & Runtime RPC (`xtSessionTools.generatePrompt`) adds direct no-confirmation invocation for prompt polish, next-step suggestion, and AI rename with undo/retry and session-lock protection in `src/main/xt-session-tools/xt-prompt-generation-core.ts`, `src/main/xt-session-tools/xt-prompt-generation-rpc.ts`, `src/shared/rpc-contract/xt-session-tools-params.ts`, `src/renderer/src/web/preload-api/agents/web-xt-session-tools-api.ts`, and `src/renderer/src/features/xt-session-tools/hooks/use-xt-quick-actions.ts`. Upstream entry-point touches are limited to additive registration in `src/main/runtime/rpc/methods/lazy-integration-rpc-method-groups.ts`, `src/main/runtime/rpc/methods/rpc-method-registry.ts`, `src/renderer/src/web/web-preload-api.ts`, and regenerated `src/shared/rpc-contract/rpc-params-catalog.generated.ts`.
+- `e31258e`..`4c349d3` refines `xt-session-tools` in `src/renderer/src/features/xt-session-tools/`: resolves remote/native chat titles via `useStructuredChatTabNames()` and maps remote `runtime:<uuid>` host IDs via `runtimeEnvironments`, moves the active/waiting section below mode/limit controls, removes the header `XT原生` label, displays prompt polish and next-step suggestion results in an in-panel non-blocking editable popover (`XtResultPopover.tsx`) with close / copy-and-close actions, and reads/writes composer drafts via `structuredAgentSessionDraftScopeKey(session.id)`. Zero upstream entry-point files are touched.
 
 ## Upstream synchronization
 
