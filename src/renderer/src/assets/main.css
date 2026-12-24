@@ -5,6 +5,7 @@
 @import './terminal.css';
 @import './text-shimmer.css';
 @import '../../../shared/styles/scrollbar-sleek.css';
+@import '../features/xt-session-tools/styles/xt-sidebar-active-highlight.css';
 
 @font-face {
   font-family: 'Geist';
