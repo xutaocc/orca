@@ -63,7 +63,6 @@ export const PLUGIN_WORKSPACE_ACTION_HANDLERS = {
     await effect(ctx, 'session.tabs.activate', {
       worktree: scope?.type === 'folder' ? workspaceId : workspaceSelector(workspaceId),
       tabId: `agent-session:${sessionId}`,
-      navigation: 'caller',
       intent: 'user'
     })
     return { opened: true as const }
