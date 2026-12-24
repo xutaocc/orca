@@ -128,6 +128,14 @@ const projectListResult = lazyZodSchema(() =>
 
 const workspaceOpenParams = lazyZodSchema(() => z.strictObject({ workspaceId }))
 const workspaceOpenResult = lazyZodSchema(() => z.object({ opened: z.literal(true) }))
+const agentSessionOpenParams = lazyZodSchema(() =>
+  z.strictObject({
+    workspaceId,
+    sessionId: pluginWorkspaceIdSchema,
+    hostId: pluginHostIdSchema.optional()
+  })
+)
+const agentSessionOpenResult = lazyZodSchema(() => z.object({ opened: z.literal(true) }))
 
 export const PLUGIN_WORKSPACE_NAME_MAX = 200
 // Characters that are invisible or reorder text: controls, bidi controls, zero-width and
@@ -257,6 +265,16 @@ const commandsRunParams = lazyZodSchema(() =>
 const commandsRunResult = lazyZodSchema(() => z.object({ ran: z.literal(true) }))
 
 export const PLUGIN_WORKSPACE_ACTIONS_API = {
+  'agent-session.open': spec({
+    summary: 'Activates one agent session by immutable session and workspace ids.',
+    since: 10,
+    scope: 'any-workspace',
+    capability: 'workspace:write',
+    mutation: true,
+    surfaces: WORKER_ONLY,
+    params: agentSessionOpenParams,
+    result: agentSessionOpenResult
+  }),
   'workspace.list': spec({
     summary:
       "Lists every workspace, Git worktrees and folders, on every host Orca reaches; `includeStatus` (host API 1.7) adds each one's agent status. `hostId` is the host a row records (`local`, `ssh:…`, `runtime:…`), or null when it records none, as for a project-group folder on this machine.",
