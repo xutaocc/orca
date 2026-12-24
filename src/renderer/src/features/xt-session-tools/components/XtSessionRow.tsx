@@ -1,5 +1,6 @@
 import { formatDurationCompact, formatRelativeTime } from '../actions/xt-session-rename'
 import type { XtHistoryMode, XtSessionItem } from '../model/xt-session-target'
+import './xt-pulse.css'
 
 type XtSessionRowProps = {
   item: XtSessionItem
@@ -85,6 +86,16 @@ export function XtSessionRow({
       }`}
     >
       <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+        {item.status === 'working' ? (
+          <span className="xt-working-pulse" aria-hidden="true" />
+        ) : item.status === 'waiting' || item.status === 'blocked' ? (
+          <span
+            className="flex size-4 shrink-0 items-center justify-center text-xs font-bold text-amber-500"
+            aria-hidden="true"
+          >
+            !
+          </span>
+        ) : null}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             {item.isActive ? (

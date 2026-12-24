@@ -1,0 +1,56 @@
+.xt-working-pulse {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: #3474ed;
+}
+
+.dark .xt-working-pulse {
+  color: #83b6ff;
+}
+
+.xt-working-pulse::before,
+.xt-working-pulse::after {
+  content: '';
+  grid-area: 1 / 1;
+  border-radius: 9999px;
+  background: currentColor;
+}
+
+.xt-working-pulse::before {
+  width: 8px;
+  height: 8px;
+  animation: xt-breathe 0.8s ease-in-out infinite;
+}
+
+.xt-working-pulse::after {
+  width: 16px;
+  height: 16px;
+  animation: xt-halo 0.8s ease-in-out infinite;
+}
+
+@keyframes xt-breathe {
+  0%,
+  100% {
+    transform: scale(0.65);
+    opacity: 0.68;
+  }
+  50% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+}
+
+@keyframes xt-halo {
+  0%,
+  100% {
+    transform: scale(0.55);
+    opacity: 0.08;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.26;
+  }
+}
