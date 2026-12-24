@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useBots } from '@/lib/bot-catalog'
+import { useLiveTabTitlesVersion } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
   clearXtRecentSessions,
@@ -37,6 +38,7 @@ export function useXtSessions(): {
   const worktreesByRepo = useAppStoreKey('worktreesByRepo')
   const folderWorkspaces = useAppStoreKey('folderWorkspaces')
   const agentStatusByPaneKey = useAppStoreKey('agentStatusByPaneKey')
+  const liveTabTitlesVersion = useLiveTabTitlesVersion(true)
 
   const focusedTabId = useMemo(() => {
     if (!activeWorktreeId) {
@@ -85,7 +87,8 @@ export function useXtSessions(): {
       focusedTabId,
       recentSessions,
       settings,
-      now
+      now,
+      liveTabTitlesVersion
     ]
   )
 

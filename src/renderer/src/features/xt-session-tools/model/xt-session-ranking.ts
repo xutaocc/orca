@@ -1,4 +1,9 @@
 import {
+  readLiveTabLabel,
+  readLiveTerminalTabTitle
+} from '@/store/keyed-subscriptions/live-tab-title-store'
+import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
+import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
@@ -10,8 +15,21 @@ import type {
   XtSessionStatus
 } from './xt-session-target'
 
-export function resolveTabTitle(tab: Tab): string {
-  const candidates = [tab.customLabel, tab.aiVaultTitle?.title, tab.generatedLabel, tab.label]
+export function resolveTabTitle(tab: Tab, statusEntry?: AgentStatusEntry): string {
+  const liveLabel = readLiveTabLabel(tab.id, tab.label)
+  const liveTerminalTitle = readLiveTerminalTabTitle(tab.id, '')
+  const promptLine = statusEntry?.prompt?.trim().split(/\r?\n/)[0]?.trim()
+  const candidates = [
+    tab.customLabel,
+    tab.aiVaultTitle?.title,
+    tab.generatedLabel,
+    liveLabel,
+    liveTerminalTitle,
+    tab.label,
+    statusEntry?.orchestration?.taskTitle,
+    statusEntry?.terminalTitle,
+    promptLine
+  ]
   for (const candidate of candidates) {
     const trimmed = candidate?.trim()
     if (trimmed) {

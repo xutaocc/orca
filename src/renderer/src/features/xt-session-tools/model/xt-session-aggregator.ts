@@ -235,7 +235,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         isRemote,
         isBot,
         botId: wsMeta?.botId ?? null,
-        title: resolveTabTitle(tab),
+        title: resolveTabTitle(tab, statusEntry),
         shortId: formatShortSessionId(tab.entityId),
         agentType: statusEntry?.agentType ?? tab.agentSessionAgent ?? null,
         model: statusEntry?.model ?? null,
