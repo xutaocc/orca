@@ -1,10 +1,13 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { openXtSession } from './navigation/xt-session-navigation'
+import { openBotHomeTab } from '@/lib/bot-home-open'
+import { readBots } from '@/lib/bot-catalog'
 
 export function XtSessionToolsPanel(): React.JSX.Element {
   const workspaceId = useAppStoreKey('activeWorktreeId')
   const activeTabId = useAppStoreKey('activeTabId')
   const unifiedTabsByWorktree = useAppStoreKey('unifiedTabsByWorktree')
+  const bots = readBots().slice(0, 20)
   const sessions =
     (workspaceId ? unifiedTabsByWorktree[workspaceId] : [])
       ?.filter((tab) => tab.contentType === 'agent-session')
@@ -59,6 +62,19 @@ export function XtSessionToolsPanel(): React.JSX.Element {
         ) : (
           <p className="text-xs text-muted-foreground">当前工作区暂无可激活会话</p>
         )}
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-xs font-medium text-muted-foreground">Bot 会话</h3>
+        {bots.map((bot) => (
+          <button
+            key={`${bot.hostId}:${bot.id}`}
+            type="button"
+            className="rounded-md border px-3 py-2 text-left text-sm hover:bg-muted"
+            onClick={() => void openBotHomeTab(bot)}
+          >
+            {bot.name}
+          </button>
+        ))}
       </div>
     </section>
   )
