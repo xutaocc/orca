@@ -4,13 +4,11 @@ import { isTuiAgent } from '../../agent-launch/catalog/tui-agent-config'
 import { PLUGIN_COMMAND_ALIAS_ACTION_IDS } from '../contributions/plugin-command-actions'
 import { parseWorkspaceKey } from '../../workspace/identity/workspace-scope'
 import { spec, WORKER_ONLY } from './plugin-host-method-spec'
-
 /**
  * Orca state and actions a full-access worker cannot reach from Node: its workspaces, terminals
  * and agents. Each runs the runtime method the `orca` CLI runs, on the host that owns the
  * workspace (local, WSL or SSH), so a mod acts exactly as `orca terminal create` would.
  */
-
 /** Provisional release floor for host API 1.7, for plugins that require it in `engines.orca`
  *  instead of checking `host.has`; not a stock-release claim. */
 export const PLUGIN_HOST_API_1_7_SINCE = '1.4.259'

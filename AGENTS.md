@@ -58,3 +58,19 @@ Every change must consider these areas:
 ## Git / GitHub
 
 If changing code around `git`, `gh`, source-control, or review behavior read [`docs/agents-md-refs/git-workflow.md`](./docs/agents-md-refs/git-workflow.md).
+
+# macOS ARM64 Desktop Builds
+
+The following notes come from a verified Apple Silicon build on macOS.
+
+- Use Node 24 for the desktop build. The repository currently declares Node 24, while the system may also have Node 22 installed.
+- Keep Clash available for downloads when needed. The local HTTP and HTTPS proxy used on this machine is `http://127.0.0.1:7897`.
+- The default Bun optional package can be missing or corrupted after `pnpm install`. When that happens, run the typecheck script directly with the native compiler instead of rerunning raw `tsc`:
+  `node config/scripts/workspace-package-build/build-workspace-packages.mjs && node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --compiler=native`
+- The macOS 27 SDK on this machine has caused Rust and native Node addon linker failures (`libSystem.B.tbd: unknown architecture`). Set `SDKROOT` to an installed compatible SDK such as `/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk` for the build process.
+- Rust and Swift native helpers need the temporary toolchain cache used by the machine. Keep `CARGO_HOME`, `RUSTUP_HOME`, and the Rust `bin` directory in `PATH` for `build:native`. SwiftPM may fail with a `BuildServerProtocol` symbol mismatch. Reuse the known compatible Swift wrapper/toolchain for the build process rather than changing the repository's Swift sources.
+- Remove or move old failed build directories out of the repository's `dist/` before packaging. Electron Builder can include a previous `dist/*/Orca.app` recursively, producing a multi-gigabyte `app.asar` and eventually failing the 4.2 GB ASAR limit.
+- Prefer an output directory outside the repository while diagnosing packaging, for example `-c.directories.output=/tmp/orca-final-output`. If artifacts must live in the repository, keep only the current output under `dist/`.
+- A successful cached ARM64 build sequence is `build:desktop` with the native typecheck workaround, `build:native`, `ensure:electron-runtime`, then `node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg zip --arm64`.
+- Local builds have no Apple Developer identity. Electron Builder may skip outer application signing. For a local-only artifact, ad-hoc sign the final app with `codesign --force --deep --sign - path/to/Orca.app`, then verify it with `codesign --verify --deep --strict`. This is not Apple notarization.
+- Verify the final artifact before handing it off. Check the main binary with `file`, run `hdiutil verify` on the DMG, run `unzip -tq` on the ZIP, and confirm the packaged Rust terminal host smoke check passed. Do not distribute an app after a failed `verify-packaged-rust-terminal-host` check.

@@ -225,7 +225,7 @@ export function HelpMenuItems({
       </DropdownMenuItem>
       <DropdownMenuItem
         disabled
-        className="items-start gap-2 py-2"
+        className="items-start gap-2"
         title={t(
           'auto.components.sidebar.SidebarSettingsHelpMenu.rebuiltDescription',
           '自己重新定制的自定义编译版本'
