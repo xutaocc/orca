@@ -1,7 +1,5 @@
-import { useCallback, useRef, useState } from 'react'
-import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { useCallback, useState } from 'react'
 import {
-  fillActiveComposerDraft,
   invokeActiveChatModel,
   readActiveComposerDraft
 } from '../actions/xt-active-model-resolver'
@@ -9,6 +7,14 @@ import { renameXtSession } from '../actions/xt-session-rename'
 import type { XtSessionItem, XtSettings } from '../model/xt-session-target'
 
 export type XtQuickActionMode = 'polish' | 'suggest' | 'rename'
+
+export type XtQuickActionPopup = {
+  mode: 'polish' | 'suggest'
+  title: string
+  text: string
+  meta: string
+  createdAt: number
+}
 
 export type XtQuickActionStatus = {
   kind: 'info' | 'success' | 'error'
@@ -18,19 +24,49 @@ export type XtQuickActionStatus = {
   retryMode?: XtQuickActionMode
 }
 
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // Fall through to legacy execCommand copy.
+    }
+  }
+  if (typeof document !== 'undefined') {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    try {
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      document.body.removeChild(textarea)
+    }
+  }
+  return false
+}
+
 export function useXtQuickActions(
   activeSession: XtSessionItem | null,
   settings: XtSettings
 ): {
   runningMode: XtQuickActionMode | null
   status: XtQuickActionStatus | null
+  resultPopup: XtQuickActionPopup | null
   clearStatus: () => void
+  updateResultPopupText: (text: string) => void
+  closeResultPopup: () => void
+  copyAndCloseResultPopup: () => Promise<void>
   runAction: (mode: XtQuickActionMode) => Promise<void>
 } {
   const [runningMode, setRunningMode] = useState<XtQuickActionMode | null>(null)
   const [status, setStatus] = useState<XtQuickActionStatus | null>(null)
-  const activeSessionIdRef = useRef<string | null>(activeSession?.id ?? null)
-  activeSessionIdRef.current = activeSession?.id ?? null
+  const [resultPopup, setResultPopup] = useState<XtQuickActionPopup | null>(null)
 
   const runAction = useCallback(
     async (mode: XtQuickActionMode): Promise<void> => {
@@ -47,7 +83,7 @@ export function useXtQuickActions(
         return
       }
 
-      const rawDraft = readActiveComposerDraft(targetSession)
+      const rawDraft = mode === 'polish' ? readActiveComposerDraft(targetSession) : ''
       if (mode === 'polish' && !rawDraft) {
         setStatus({ kind: 'error', text: '请先在聊天输入框中输入需要优化的内容' })
         return
@@ -55,6 +91,10 @@ export function useXtQuickActions(
 
       const actionLabel =
         mode === 'polish' ? '优化提示词' : mode === 'suggest' ? '生成下一步建议' : '生成会话标题'
+      const effectiveContextMode =
+        settings.contextMode === 'none' && (mode === 'polish' || mode === 'suggest')
+          ? 'recent_3'
+          : settings.contextMode
       setRunningMode(mode)
       setStatus({
         kind: 'info',
@@ -67,7 +107,7 @@ export function useXtQuickActions(
           session: targetSession,
           draft: mode === 'polish' ? rawDraft : undefined,
           polishStyle: settings.polishStyle,
-          contextMode: settings.contextMode
+          contextMode: effectiveContextMode
         })
 
         if (!result.ok) {
@@ -86,7 +126,6 @@ export function useXtQuickActions(
           result.contextTurnCount && result.contextTurnCount > 0
             ? ` · 带 ${result.contextTurnCount} 轮上下文`
             : ''
-        const switchedAway = activeSessionIdRef.current !== targetSession.id
 
         if (mode === 'rename') {
           const previousTitle = targetSession.title
@@ -107,29 +146,13 @@ export function useXtQuickActions(
           return
         }
 
-        const filled = fillActiveComposerDraft(targetSession, result.text)
-        if (!filled) {
-          setStatus({
-            kind: 'error',
-            text: '未能写入聊天输入框，请确认会话已打开',
-            retryMode: mode
-          })
-          return
-        }
-        if (!switchedAway && targetSession.tabId) {
-          requestNativeChatComposerFocus(targetSession.tabId, { revealDraft: true })
-        }
-        const targetNote = switchedAway
-          ? `原会话「${targetSession.title}」的输入框`
-          : '当前聊天输入框'
-        setStatus({
-          kind: 'success',
-          text: `已写入${targetNote}（${modelLabel}${turnNote}）`,
-          undoLabel: rawDraft ? '恢复原稿' : '清空写入',
-          onUndo: () => {
-            fillActiveComposerDraft(targetSession, rawDraft)
-            setStatus({ kind: 'info', text: rawDraft ? '已恢复原草稿' : '已清空写入内容' })
-          }
+        setStatus(null)
+        setResultPopup({
+          mode,
+          title: mode === 'polish' ? '优化后的提示词' : '下一步建议',
+          text: result.text,
+          meta: `${targetSession.title} · ${modelLabel}${turnNote}`,
+          createdAt: Date.now()
         })
       } catch (error) {
         const message =
@@ -148,10 +171,33 @@ export function useXtQuickActions(
     setStatus(null)
   }, [])
 
+  const updateResultPopupText = useCallback((text: string) => {
+    setResultPopup((prev) => (prev ? { ...prev, text } : null))
+  }, [])
+
+  const closeResultPopup = useCallback(() => {
+    setResultPopup(null)
+  }, [])
+
+  const copyAndCloseResultPopup = useCallback(async (): Promise<void> => {
+    const text = resultPopup?.text ?? ''
+    const copied = text ? await copyTextToClipboard(text) : false
+    setResultPopup(null)
+    if (copied) {
+      setStatus({ kind: 'success', text: '已复制到剪贴板' })
+    } else if (text) {
+      setStatus({ kind: 'error', text: '复制失败，请重试' })
+    }
+  }, [resultPopup])
+
   return {
     runningMode,
     status,
+    resultPopup,
     clearStatus,
+    updateResultPopupText,
+    closeResultPopup,
+    copyAndCloseResultPopup,
     runAction
   }
 }

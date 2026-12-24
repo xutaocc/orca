@@ -65,7 +65,6 @@ export function XtActiveHeader({
           </div>
         </button>
         <div className="flex shrink-0 items-center gap-1">
-          <span className="text-2xs font-semibold text-muted-foreground">XT原生</span>
           <button
             type="button"
             className={`rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground ${
@@ -100,7 +99,7 @@ export function XtActiveHeader({
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
           }`}
           onClick={() => onRunAction('polish')}
-          title="读取当前聊天输入框内容，使用当前会话模型最低思考档位优化后直接写回输入框"
+          title="读取当前聊天输入框内容，结合当前会话上下文优化并在弹窗中展示"
         >
           {runningMode === 'polish' ? (
             <Loader2 className="size-3.5 shrink-0 animate-spin" />
@@ -119,7 +118,7 @@ export function XtActiveHeader({
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
           }`}
           onClick={() => onRunAction('suggest')}
-          title="结合多轮上下文，使用当前会话模型最低思考档位生成下一步指令并写入输入框"
+          title="结合当前激活会话上下文生成下一步建议并在弹窗中展示"
         >
           {runningMode === 'suggest' ? (
             <Loader2 className="size-3.5 shrink-0 animate-spin" />

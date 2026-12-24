@@ -136,4 +136,76 @@ describe('collectXtSessions', () => {
     expect(historyIds).toEqual(['sess-closed'])
     expect(historyIds).not.toContain('sess-bot')
   })
+
+  it('prefers structured chat savedName over status prompt and maps remote runtime UUID to environment name', () => {
+    const remoteTab = makeTab({
+      id: 't-remote-chat',
+      entityId: 'sess-pinshot',
+      worktreeId: 'wt-remote',
+      label: '',
+      executionHostId: 'runtime:7c37c21f-b033-4b7c-953c-a40c11585229'
+    })
+    const statusMap = new Map<string, AgentStatusEntry>([
+      [
+        chatPaneKey('sess-pinshot'),
+        makeStatus('done', 20_000, {
+          prompt: '帮我把这次修复的代码提交并推送',
+          turnStartedAt: 10_000,
+          turnEndedAt: 20_000
+        })
+      ]
+    ])
+    const chatNames = new Map([
+      [
+        remoteTab,
+        {
+          owner: 'runtime:7c37c21f-b033-4b7c-953c-a40c11585229' as const,
+          sessionId: 'sess-pinshot',
+          savedName: 'pinshot 这个程序 截图工具修复'
+        }
+      ]
+    ])
+
+    const view = collectXtSessions({
+      unifiedTabsByWorktree: {
+        'wt-remote': [remoteTab]
+      },
+      agentStatusByPaneKey: statusMap,
+      repos: [],
+      worktreesByRepo: {},
+      folderWorkspaces: [
+        {
+          id: 'atemp',
+          name: 'aTempKong',
+          folderPath: '/Users/xutao/aTempKong',
+          executionHostId: 'runtime:7c37c21f-b033-4b7c-953c-a40c11585229'
+        } as never
+      ],
+      bots: [],
+      runtimeEnvironments: [
+        {
+          id: '7c37c21f-b033-4b7c-953c-a40c11585229',
+          name: 'macpro'
+        }
+      ],
+      chatNames,
+      activeWorktreeId: 'wt-remote',
+      activeTabId: 't-remote-chat',
+      recentSessions: [],
+      settings: {
+        limit: 10,
+        mode: 'done',
+        includeBots: false,
+        includeRemote: true,
+        polishStyle: 'concise',
+        contextMode: 'recent_3'
+      },
+      now: 25_000
+    })
+
+    expect(view.activeSession?.title).toBe('pinshot 这个程序 截图工具修复')
+    expect(view.activeSession?.hostLabel).toBe('macpro')
+    expect(view.historyGroups[0]?.hostLabel).toBe('macpro')
+    expect(view.historyGroups[0]?.items[0]?.title).toBe('pinshot 这个程序 截图工具修复')
+  })
 })

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { XtActiveHeader } from './components/XtActiveHeader'
 import { XtModeControls } from './components/XtModeControls'
+import { XtResultPopover } from './components/XtResultPopover'
 import { XtSessionRow } from './components/XtSessionRow'
 import { XtSettingsPanel } from './components/XtSettingsPanel'
 import './components/xt-theme.css'
@@ -25,10 +26,11 @@ export function XtSessionToolsPanel(): React.JSX.Element {
   const quickActions = useXtQuickActions(view.activeSession, settings)
 
   return (
-    <section
-      className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3"
-      data-xt-session-tools
-    >
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <section
+        className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3"
+        data-xt-session-tools
+      >
       <XtActiveHeader
         activeSession={view.activeSession}
         runningMode={quickActions.runningMode}
@@ -110,6 +112,14 @@ export function XtSessionToolsPanel(): React.JSX.Element {
         />
       ) : null}
 
+      <XtModeControls
+        settings={settings}
+        shownCount={view.shownCount}
+        onChangeMode={(mode) => updateSettings({ mode })}
+        onChangeLimit={(limit) => updateSettings({ limit })}
+        onClearVisitHistory={clearVisitHistory}
+      />
+
       {view.pinnedItems.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between text-2xs font-medium text-muted-foreground">
@@ -130,14 +140,6 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           </div>
         </div>
       ) : null}
-
-      <XtModeControls
-        settings={settings}
-        shownCount={view.shownCount}
-        onChangeMode={(mode) => updateSettings({ mode })}
-        onChangeLimit={(limit) => updateSettings({ limit })}
-        onClearVisitHistory={clearVisitHistory}
-      />
 
       <div className="flex flex-col gap-3">
         {view.historyGroups.length > 0 ? (
@@ -175,7 +177,17 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           </div>
         )}
       </div>
-    </section>
+      </section>
+
+      {quickActions.resultPopup ? (
+        <XtResultPopover
+          popup={quickActions.resultPopup}
+          onChangeText={quickActions.updateResultPopupText}
+          onClose={quickActions.closeResultPopup}
+          onCopyAndClose={() => void quickActions.copyAndCloseResultPopup()}
+        />
+      ) : null}
+    </div>
   )
 }
 

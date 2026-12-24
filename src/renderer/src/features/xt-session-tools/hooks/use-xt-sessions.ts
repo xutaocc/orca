@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useBots } from '@/lib/bot-catalog'
+import { useStructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-name-observation'
 import { useLiveTabTitlesVersion } from '@/store/keyed-subscriptions/use-keyed-store-hooks'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -37,8 +38,10 @@ export function useXtSessions(): {
   const repos = useAppStoreKey('repos')
   const worktreesByRepo = useAppStoreKey('worktreesByRepo')
   const folderWorkspaces = useAppStoreKey('folderWorkspaces')
+  const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
   const agentStatusByPaneKey = useAppStoreKey('agentStatusByPaneKey')
   const liveTabTitlesVersion = useLiveTabTitlesVersion(true)
+  const chatNames = useStructuredChatTabNames()
 
   const focusedTabId = useMemo(() => {
     if (!activeWorktreeId) {
@@ -70,6 +73,8 @@ export function useXtSessions(): {
         worktreesByRepo,
         folderWorkspaces,
         bots,
+        runtimeEnvironments,
+        chatNames,
         activeWorktreeId,
         activeTabId: focusedTabId,
         recentSessions,
@@ -83,6 +88,8 @@ export function useXtSessions(): {
       worktreesByRepo,
       folderWorkspaces,
       bots,
+      runtimeEnvironments,
+      chatNames,
       activeWorktreeId,
       focusedTabId,
       recentSessions,

@@ -1,4 +1,8 @@
 import {
+  projectedStructuredChatTabSavedName,
+  type StructuredChatTabNames
+} from '@/runtime/native-chat/naming/structured-chat-tab-name'
+import {
   readLiveTabLabel,
   readLiveTerminalTabTitle
 } from '@/store/keyed-subscriptions/live-tab-title-store'
@@ -7,6 +11,7 @@ import {
   parseExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import type {
   XtHistoryMode,
@@ -15,12 +20,18 @@ import type {
   XtSessionStatus
 } from './xt-session-target'
 
-export function resolveTabTitle(tab: Tab, statusEntry?: AgentStatusEntry): string {
+export function resolveTabTitle(
+  tab: Tab,
+  statusEntry?: AgentStatusEntry,
+  chatNames?: StructuredChatTabNames
+): string {
+  const structuredSavedName = chatNames ? projectedStructuredChatTabSavedName(tab, chatNames) : null
   const liveLabel = readLiveTabLabel(tab.id, tab.label)
   const liveTerminalTitle = readLiveTerminalTabTitle(tab.id, '')
   const promptLine = statusEntry?.prompt?.trim().split(/\r?\n/)[0]?.trim()
   const candidates = [
     tab.customLabel,
+    structuredSavedName,
     tab.aiVaultTitle?.title,
     tab.generatedLabel,
     liveLabel,
@@ -56,7 +67,10 @@ export function isRemoteExecutionHost(hostId: ExecutionHostId): boolean {
   return true
 }
 
-export function formatHostLabel(hostId: ExecutionHostId): string | null {
+export function formatHostLabel(
+  hostId: ExecutionHostId,
+  runtimeEnvironments?: readonly Pick<PublicKnownRuntimeEnvironment, 'id' | 'name'>[]
+): string | null {
   if (!isRemoteExecutionHost(hostId)) {
     return null
   }
@@ -64,7 +78,12 @@ export function formatHostLabel(hostId: ExecutionHostId): string | null {
   if (!parsed || parsed.kind === 'local') {
     return null
   }
-  return parsed.kind === 'runtime' ? parsed.environmentId : parsed.targetId
+  if (parsed.kind === 'runtime') {
+    const matched = runtimeEnvironments?.find((env) => env.id === parsed.environmentId)
+    const resolvedName = matched?.name?.trim()
+    return resolvedName || parsed.environmentId
+  }
+  return parsed.targetId
 }
 
 function groupSessions(items: XtSessionItem[]): XtSessionGroup[] {

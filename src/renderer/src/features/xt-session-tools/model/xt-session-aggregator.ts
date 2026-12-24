@@ -1,3 +1,4 @@
+import type { StructuredChatTabNames } from '@/runtime/native-chat/naming/structured-chat-tab-name'
 import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-address'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -6,6 +7,7 @@ import {
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
+import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
@@ -34,6 +36,8 @@ export type XtAggregationInputs = {
   worktreesByRepo: Readonly<Record<string, readonly Worktree[]>>
   folderWorkspaces: readonly FolderWorkspace[]
   bots: readonly Bot[]
+  runtimeEnvironments?: readonly Pick<PublicKnownRuntimeEnvironment, 'id' | 'name'>[]
+  chatNames?: StructuredChatTabNames
   activeWorktreeId: string | null
   activeTabId: string | null
   recentSessions: readonly XtRecentSession[]
@@ -176,7 +180,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         workspaceId,
         workspaceLabel: 'Bots',
         hostId,
-        hostLabel: formatHostLabel(hostId),
+        hostLabel: formatHostLabel(hostId, inputs.runtimeEnvironments),
         isRemote: isRemoteExecutionHost(hostId),
         isBot: true,
         botId: wsMeta.botId,
@@ -231,11 +235,11 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         workspaceId,
         workspaceLabel: wsMeta?.label ?? workspaceId,
         hostId,
-        hostLabel: formatHostLabel(hostId),
+        hostLabel: formatHostLabel(hostId, inputs.runtimeEnvironments),
         isRemote,
         isBot,
         botId: wsMeta?.botId ?? null,
-        title: resolveTabTitle(tab, statusEntry),
+        title: resolveTabTitle(tab, statusEntry, inputs.chatNames),
         shortId: formatShortSessionId(tab.entityId),
         agentType: statusEntry?.agentType ?? tab.agentSessionAgent ?? null,
         model: statusEntry?.model ?? null,
@@ -276,7 +280,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
       workspaceId: recent.workspaceId,
       workspaceLabel: isBot ? 'Bots' : recent.workspaceLabel || wsMeta?.label || recent.workspaceId,
       hostId,
-      hostLabel: formatHostLabel(hostId),
+      hostLabel: formatHostLabel(hostId, inputs.runtimeEnvironments),
       isRemote,
       isBot,
       botId: recent.botId ?? wsMeta?.botId ?? null,
