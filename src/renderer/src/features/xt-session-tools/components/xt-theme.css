@@ -1,111 +1,194 @@
-/* Light theme keeps original crisp high-contrast tones; dark theme uses Scheme A (Soft Slate) with done/visit swapped. */
+/* Light theme: L1 Morning Mist; Dark theme: D1 Midnight Slate (both harmonized with Orca surfaces). */
 [data-xt-session-tools] {
-  --xt-tone-local-done: #15803d;
-  --xt-tone-local-operation: #4f46e5;
-  --xt-tone-local-visit: #1866bd;
-  --xt-tone-bot-done: #04786d;
-  --xt-tone-bot-operation: #b32960;
-  --xt-tone-bot-visit: #ae490e;
-  --xt-tone-remote-done: #4c50c8;
-  --xt-tone-remote-operation: #006d77;
-  --xt-tone-remote-visit: #a12c78;
+  --xt-tone-local-done: #2b6cb0;
+  --xt-tone-local-operation: #5d57c9;
+  --xt-tone-local-visit: #1f8a5b;
+  --xt-tone-bot-done: #c0673a;
+  --xt-tone-bot-operation: #b54572;
+  --xt-tone-bot-visit: #1c857a;
+  --xt-tone-remote-done: #9e4b84;
+  --xt-tone-remote-operation: #1b7a85;
+  --xt-tone-remote-visit: #555cc4;
   --xt-rank1-fg: #ffffff;
+  background-color: #f6f8fb;
+  color: #1a2230;
+}
+
+[data-xt-session-tools] .xt-header-card {
+  background-color: #ffffff;
+  border-color: #e2e7f0;
+}
+
+[data-xt-session-tools] .xt-drawer {
+  background-color: #eef4fb;
+  border-color: #d5e2f5;
+}
+
+[data-xt-session-tools] .xt-action-btn {
+  background-color: #edf2fb;
+  border-color: #d0ddf3;
+  color: #214578;
+  box-shadow: 0 1px 1px rgba(33, 69, 120, 0.05);
+}
+
+[data-xt-session-tools] .xt-action-btn:hover {
+  background-color: #e1eaf8;
+}
+
+[data-xt-session-tools] .xt-action-btn[data-active='true'] {
+  background-color: #d8e5f9;
+  border-color: #8ab4e8;
+  color: #183a68;
+}
+
+[data-xt-session-tools] .xt-pill {
+  background-color: #ffffff;
+  border-color: #dce2ec;
+  color: #5a6578;
+}
+
+[data-xt-session-tools] .xt-pill:hover {
+  background-color: #f2f5fa;
+  color: #1a2230;
+}
+
+[data-xt-session-tools] .xt-pill[data-selected='true'] {
+  background-color: #eaf2fd;
+  border-color: #8ab4e8;
+  color: #1d5699;
+}
+
+[data-xt-session-tools] .xt-group-box {
+  background-color: #ffffff;
+  border-color: #e2e7f0;
+}
+
+[data-xt-session-tools] .xt-row {
+  background-color: transparent;
+  border-color: #edf0f5;
+}
+
+[data-xt-session-tools] .xt-row:hover {
+  background-color: #f2f5fa;
+}
+
+[data-xt-session-tools] .xt-row[data-active='true'] {
+  background-color: #eaf7f1;
+  box-shadow: inset 3.5px 0 0 #10996d;
+}
+
+[data-xt-session-tools] .xt-row-title {
+  color: #1a2230;
+}
+
+[data-xt-session-tools] .xt-row[data-active='true'] .xt-row-title {
+  color: #0b6b4c;
+}
+
+[data-xt-session-tools] .xt-badge-current {
+  background-color: #0f8c64;
+  color: #ffffff;
+}
+
+[data-xt-session-tools] .xt-track {
+  background-color: #eef2f7;
 }
 
 .dark [data-xt-session-tools] {
-  --xt-tone-local-done: #6ca6e8;
-  --xt-tone-local-operation: #8b8fe8;
-  --xt-tone-local-visit: #5cb88a;
-  --xt-tone-bot-done: #d48c5e;
-  --xt-tone-bot-operation: #cf7ca1;
-  --xt-tone-bot-visit: #5ab8aa;
-  --xt-tone-remote-done: #c97bb0;
-  --xt-tone-remote-operation: #5db8c2;
-  --xt-tone-remote-visit: #868be0;
-  --xt-rank1-fg: #10141a;
-  background-color: #17191e;
-  color: #d6dce6;
+  --xt-tone-local-done: #6fa8ea;
+  --xt-tone-local-operation: #9294e8;
+  --xt-tone-local-visit: #58b88c;
+  --xt-tone-bot-done: #d69062;
+  --xt-tone-bot-operation: #cf7ea3;
+  --xt-tone-bot-visit: #56b8a8;
+  --xt-tone-remote-done: #c87db0;
+  --xt-tone-remote-operation: #5eb8c4;
+  --xt-tone-remote-visit: #888ce0;
+  --xt-rank1-fg: #10141b;
+  background-color: #14171d;
+  color: #d8dfe9;
 }
 
 .dark [data-xt-session-tools] .xt-header-card {
-  background-color: #1e2229;
-  border-color: #2b303b;
+  background-color: #1b1f27;
+  border-color: #292e3a;
 }
 
 .dark [data-xt-session-tools] .xt-drawer {
-  background-color: #1b1e25;
-  border-color: #2b303b;
+  background-color: #1c212b;
+  border-color: #2b3342;
 }
 
 .dark [data-xt-session-tools] .xt-input {
   background-color: #14171c;
-  border-color: #2d323e;
-  color: #d6dce6;
+  border-color: #2b313e;
+  color: #d8dfe9;
 }
 
 .dark [data-xt-session-tools] .xt-action-btn {
-  background-color: #253245;
-  border-color: #354863;
-  color: #d9e5f5;
+  background-color: #212b3a;
+  border-color: #324259;
+  color: #d6e3f5;
+  box-shadow: none;
 }
 
 .dark [data-xt-session-tools] .xt-action-btn:hover {
-  background-color: #2e3e56;
+  background-color: #2a374b;
 }
 
 .dark [data-xt-session-tools] .xt-action-btn[data-active='true'] {
   background-color: #314460;
-  border-color: #6ca6e8;
+  border-color: #6fa8ea;
   color: #eef5ff;
 }
 
 .dark [data-xt-session-tools] .xt-pill {
-  background-color: #1c1f26;
-  border-color: #2d323e;
-  color: #949dab;
+  background-color: #1a1e26;
+  border-color: #2b313e;
+  color: #949eae;
 }
 
 .dark [data-xt-session-tools] .xt-pill:hover {
-  background-color: #242831;
-  color: #d6dce6;
+  background-color: #222732;
+  color: #d8dfe9;
 }
 
 .dark [data-xt-session-tools] .xt-pill[data-selected='true'] {
-  background-color: rgba(108, 166, 232, 0.14);
-  border-color: rgba(108, 166, 232, 0.52);
-  color: #8ec0f7;
+  background-color: rgba(111, 168, 234, 0.14);
+  border-color: rgba(111, 168, 234, 0.48);
+  color: #94c2f7;
 }
 
 .dark [data-xt-session-tools] .xt-group-box {
-  background-color: #1d2026;
-  border-color: #2b303b;
+  background-color: #1b1e25;
+  border-color: #292e3a;
 }
 
 .dark [data-xt-session-tools] .xt-row {
   background-color: transparent;
-  border-color: #2b303b;
+  border-color: #242934;
 }
 
 .dark [data-xt-session-tools] .xt-row:hover {
-  background-color: #242831;
+  background-color: #222732;
 }
 
 .dark [data-xt-session-tools] .xt-row[data-active='true'] {
-  background-color: rgba(77, 184, 138, 0.13);
-  box-shadow: inset 3.5px 0 0 #4db88a;
+  background-color: rgba(70, 184, 142, 0.13);
+  box-shadow: inset 3.5px 0 0 #46b88e;
 }
 
 .dark [data-xt-session-tools] .xt-row-title {
-  color: #d6dce6;
+  color: #d8dfe9;
 }
 
 .dark [data-xt-session-tools] .xt-row[data-active='true'] .xt-row-title {
-  color: #8adab5;
+  color: #8ce0c0;
 }
 
 .dark [data-xt-session-tools] .xt-badge-current {
-  background-color: #368f6a;
-  color: #eafcf3;
+  background-color: #328c6b;
+  color: #ecfdf6;
 }
 
 .dark [data-xt-session-tools] .xt-track {
