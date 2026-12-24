@@ -24,12 +24,13 @@ function makeStatus(
   extra?: Partial<AgentStatusEntry>
 ): AgentStatusEntry {
   return {
+    paneKey: 'test-pane',
     state,
     prompt: '',
     updatedAt,
     stateStartedAt: updatedAt - 10_000,
     ...extra
-  }
+  } as AgentStatusEntry
 }
 
 describe('collectXtSessions', () => {

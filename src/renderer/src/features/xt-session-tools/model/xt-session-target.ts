@@ -36,6 +36,8 @@ export type XtSessionItem = {
   botId: string | null
   title: string
   shortId: string
+  agentType: string | null
+  model: string | null
   status: XtSessionStatus
   prompt: string
   updatedAt: number

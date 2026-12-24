@@ -25,6 +25,7 @@ import { registerMacSymbolicHotkeysProbeHandler } from './keyboard/macos-symboli
 import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
 import { isOrcaAppWindowRenderer } from './renderer-requests/app-restart-request'
 import { isFullTrustUIRenderer } from './ui'
+import { registerXtSessionToolsHandlers } from '../xt-session-tools/xt-prompt-generation-ipc'
 
 export type NativeAppSettingsSource = Pick<NativeSettingsProjection, 'getSettings'>
 
@@ -202,8 +203,10 @@ export function registerNativeAppHandlers(
   ipcMain.handle('app:setUnreadDockBadgeCount', (event, count: number) => {
     reportUnreadDockBadgeCount(event.sender.id, count)
   })
+  const disposeXtSessionTools = registerXtSessionToolsHandlers(nativeSettings)
 
   return () => {
+    disposeXtSessionTools()
     disposeKeyboardNotifications?.()
     for (const channel of NATIVE_APP_IPC_CHANNELS) {
       ipcMain.removeHandler?.(channel)
