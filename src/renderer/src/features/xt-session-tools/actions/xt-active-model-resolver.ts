@@ -75,11 +75,10 @@ export function readActiveComposerDraft(session: XtSessionItem | null): string {
 }
 
 export function fillActiveComposerDraft(session: XtSessionItem | null, text: string): boolean {
-  const trimmed = text.trim()
-  if (!session || !trimmed) {
+  if (!session) {
     return false
   }
-  updateNativeChatComposerDraft(chatPaneKey(session.id), { text: trimmed }, 'immediate')
+  updateNativeChatComposerDraft(chatPaneKey(session.id), { text }, 'immediate')
   return true
 }
 
@@ -115,7 +114,7 @@ export async function invokeActiveChatModel(args: {
   if (!result || typeof result !== 'object' || typeof result.ok !== 'boolean') {
     return {
       ok: false,
-      error: '当前为纯 HTTP 网页模式，模型调用需在桌面版 myOrca 中使用'
+      error: '后端暂未加载最新模型调用接口，请重启新版 myOrca 后重试'
     }
   }
   return { ...result, contextTurnCount: sessionContext.turnCount }

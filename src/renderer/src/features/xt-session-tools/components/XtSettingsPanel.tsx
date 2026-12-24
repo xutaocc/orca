@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import type { XtContextMode, XtSettings } from '../model/xt-session-target'
+import type { XtContextMode, XtPolishStyle, XtSettings } from '../model/xt-session-target'
 
 type XtSettingsPanelProps = {
   settings: XtSettings
@@ -39,6 +39,18 @@ export function XtSettingsPanel({
           <option value="recent_5">参考最近 5 轮</option>
           <option value="recent_1">参考最近 1 轮</option>
           <option value="off">仅使用当前草稿（不带历史对话）</option>
+        </select>
+      </label>
+
+      <label className="flex flex-col gap-1 rounded-md border border-border bg-background p-2">
+        <span className="text-xs font-medium">优化提示词风格</span>
+        <select
+          value={settings.polishStyle}
+          onChange={(event) => onUpdate({ polishStyle: event.target.value as XtPolishStyle })}
+          className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground outline-none focus:border-primary"
+        >
+          <option value="concise">简短直接（精炼措辞，突出核心目标）</option>
+          <option value="structured">分步说明（按目标、约束、验收组织）</option>
         </select>
       </label>
 

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { XtActiveHeader, type XtActiveToolMode } from './components/XtActiveHeader'
+import { XtActiveHeader } from './components/XtActiveHeader'
 import { XtModeControls } from './components/XtModeControls'
-import { XtQuickToolsDrawer } from './components/XtQuickToolsDrawer'
 import { XtSessionRow } from './components/XtSessionRow'
 import { XtSettingsPanel } from './components/XtSettingsPanel'
 import './components/xt-theme.css'
+import { useXtQuickActions } from './hooks/use-xt-quick-actions'
 import { useXtSessions } from './hooks/use-xt-sessions'
 
 export function XtSessionToolsPanel(): React.JSX.Element {
@@ -21,8 +21,8 @@ export function XtSessionToolsPanel(): React.JSX.Element {
     openItem
   } = useXtSessions()
 
-  const [activeTool, setActiveTool] = useState<XtActiveToolMode>('none')
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const quickActions = useXtQuickActions(view.activeSession, settings)
 
   return (
     <section
@@ -31,17 +31,14 @@ export function XtSessionToolsPanel(): React.JSX.Element {
     >
       <XtActiveHeader
         activeSession={view.activeSession}
-        activeTool={activeTool}
+        runningMode={quickActions.runningMode}
         settingsOpen={settingsOpen}
-        onSelectTool={(tool) => {
-          setActiveTool(tool)
-          if (tool !== 'none') {
-            setSettingsOpen(false)
-          }
+        onRunAction={(mode) => {
+          setSettingsOpen(false)
+          void quickActions.runAction(mode)
         }}
         onToggleSettings={() => {
           setSettingsOpen((prev) => !prev)
-          setActiveTool('none')
         }}
         onRefresh={refreshNow}
         onFocusActive={() => {
@@ -50,6 +47,50 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           }
         }}
       />
+
+      {quickActions.status ? (
+        <div
+          className={`xt-drawer flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-2xs ${
+            quickActions.status.kind === 'error'
+              ? 'border-destructive/40 bg-destructive/10 text-destructive'
+              : 'border-border bg-muted/40 text-muted-foreground'
+          }`}
+        >
+          <span className="min-w-0 flex-1 break-words">{quickActions.status.text}</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {quickActions.status.onUndo && quickActions.status.undoLabel ? (
+              <button
+                type="button"
+                onClick={quickActions.status.onUndo}
+                className="xt-pill rounded border border-border px-1.5 py-0.5 text-2xs font-medium text-foreground hover:bg-muted"
+              >
+                {quickActions.status.undoLabel}
+              </button>
+            ) : null}
+            {quickActions.status.retryMode ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const mode = quickActions.status?.retryMode
+                  if (mode) {
+                    void quickActions.runAction(mode)
+                  }
+                }}
+                className="xt-pill rounded border border-border px-1.5 py-0.5 text-2xs font-medium text-foreground hover:bg-muted"
+              >
+                重试
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={quickActions.clearStatus}
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              关闭
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {navError ? (
         <div className="flex items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-2.5 py-1.5 text-2xs text-destructive">
@@ -66,17 +107,6 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           botCount={bots.length}
           onUpdate={updateSettings}
           onClose={() => setSettingsOpen(false)}
-        />
-      ) : null}
-
-      {activeTool !== 'none' ? (
-        <XtQuickToolsDrawer
-          mode={activeTool}
-          activeSession={view.activeSession}
-          polishStyle={settings.polishStyle}
-          contextMode={settings.contextMode}
-          onChangePolishStyle={(polishStyle) => updateSettings({ polishStyle })}
-          onClose={() => setActiveTool('none')}
         />
       ) : null}
 

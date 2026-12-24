@@ -1,13 +1,12 @@
-import { Pencil, RefreshCw, Settings, Sparkles, TrendingUp } from 'lucide-react'
+import { Loader2, Pencil, RefreshCw, Settings, Sparkles, TrendingUp } from 'lucide-react'
+import type { XtQuickActionMode } from '../hooks/use-xt-quick-actions'
 import type { XtSessionItem } from '../model/xt-session-target'
-
-export type XtActiveToolMode = 'none' | 'polish' | 'suggest' | 'rename'
 
 type XtActiveHeaderProps = {
   activeSession: XtSessionItem | null
-  activeTool: XtActiveToolMode
+  runningMode: XtQuickActionMode | null
   settingsOpen: boolean
-  onSelectTool: (tool: XtActiveToolMode) => void
+  onRunAction: (mode: XtQuickActionMode) => void
   onToggleSettings: () => void
   onRefresh: () => void
   onFocusActive: () => void
@@ -28,16 +27,14 @@ function statusLabel(status: XtSessionItem['status']): string {
 
 export function XtActiveHeader({
   activeSession,
-  activeTool,
+  runningMode,
   settingsOpen,
-  onSelectTool,
+  onRunAction,
   onToggleSettings,
   onRefresh,
   onFocusActive
 }: XtActiveHeaderProps): React.JSX.Element {
-  const toggleTool = (tool: Exclude<XtActiveToolMode, 'none'>): void => {
-    onSelectTool(activeTool === tool ? 'none' : tool)
-  }
+  const busy = runningMode !== null
 
   return (
     <div className="flex flex-col gap-2">
@@ -95,42 +92,60 @@ export function XtActiveHeader({
       <div className="grid grid-cols-3 gap-1.5">
         <button
           type="button"
-          data-active={activeTool === 'polish' ? 'true' : undefined}
-          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
-            activeTool === 'polish'
+          disabled={busy}
+          data-active={runningMode === 'polish' ? 'true' : undefined}
+          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+            runningMode === 'polish'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
           }`}
-          onClick={() => toggleTool('polish')}
+          onClick={() => onRunAction('polish')}
+          title="读取当前聊天输入框内容，使用当前会话模型最低思考档位优化后直接写回输入框"
         >
-          <Sparkles className="size-3.5 shrink-0" />
-          <span className="truncate">优化提示词</span>
+          {runningMode === 'polish' ? (
+            <Loader2 className="size-3.5 shrink-0 animate-spin" />
+          ) : (
+            <Sparkles className="size-3.5 shrink-0" />
+          )}
+          <span className="truncate">{runningMode === 'polish' ? '优化中…' : '优化提示词'}</span>
         </button>
         <button
           type="button"
-          data-active={activeTool === 'suggest' ? 'true' : undefined}
-          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
-            activeTool === 'suggest'
+          disabled={busy}
+          data-active={runningMode === 'suggest' ? 'true' : undefined}
+          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+            runningMode === 'suggest'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
           }`}
-          onClick={() => toggleTool('suggest')}
+          onClick={() => onRunAction('suggest')}
+          title="结合多轮上下文，使用当前会话模型最低思考档位生成下一步指令并写入输入框"
         >
-          <TrendingUp className="size-3.5 shrink-0" />
-          <span className="truncate">建议下一步</span>
+          {runningMode === 'suggest' ? (
+            <Loader2 className="size-3.5 shrink-0 animate-spin" />
+          ) : (
+            <TrendingUp className="size-3.5 shrink-0" />
+          )}
+          <span className="truncate">{runningMode === 'suggest' ? '生成中…' : '建议下一步'}</span>
         </button>
         <button
           type="button"
-          data-active={activeTool === 'rename' ? 'true' : undefined}
-          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors ${
-            activeTool === 'rename'
+          disabled={busy}
+          data-active={runningMode === 'rename' ? 'true' : undefined}
+          className={`xt-action-btn flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-60 ${
+            runningMode === 'rename'
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border bg-primary/90 text-primary-foreground hover:bg-primary'
           }`}
-          onClick={() => toggleTool('rename')}
+          onClick={() => onRunAction('rename')}
+          title="使用当前会话模型最低思考档位自动生成标题并直接重命名"
         >
-          <Pencil className="size-3.5 shrink-0" />
-          <span className="truncate">重命名</span>
+          {runningMode === 'rename' ? (
+            <Loader2 className="size-3.5 shrink-0 animate-spin" />
+          ) : (
+            <Pencil className="size-3.5 shrink-0" />
+          )}
+          <span className="truncate">{runningMode === 'rename' ? '命名中…' : '重命名'}</span>
         </button>
       </div>
     </div>
