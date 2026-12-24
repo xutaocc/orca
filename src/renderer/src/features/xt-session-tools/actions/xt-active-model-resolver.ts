@@ -7,11 +7,13 @@ import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-clien
 import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-address'
 import type { AgentSessionOptionsResult } from '../../../../../shared/agent-session/options/protocol/agent-session-options-result'
 import type {
+  XtContextMode,
   XtPromptGenerationMode,
   XtPromptGenerationResult,
   XtPromptPolishStyle
 } from '../../../../../shared/xt-session-tools/xt-prompt-generation-types'
 import type { XtSessionItem } from '../model/xt-session-target'
+import { readActiveSessionContext } from './xt-session-context-reader'
 
 export type XtResolvedChatModel = {
   agentId: string | null
@@ -87,13 +89,17 @@ export async function invokeActiveChatModel(args: {
   resolvedModel?: XtResolvedChatModel | null
   draft?: string
   polishStyle?: XtPromptPolishStyle
-}): Promise<XtPromptGenerationResult> {
+  contextMode?: XtContextMode
+}): Promise<XtPromptGenerationResult & { contextTurnCount?: number }> {
   const api = window.api?.xtSessionTools
   if (!api?.generatePrompt) {
     return { ok: false, error: '当前环境未挂载主进程模型调用桥接（需要重启桌面端生效）' }
   }
-  const resolved = args.resolvedModel ?? (await resolveActiveChatModel(args.session))
-  return api.generatePrompt({
+  const [resolved, sessionContext] = await Promise.all([
+    args.resolvedModel ? Promise.resolve(args.resolvedModel) : resolveActiveChatModel(args.session),
+    readActiveSessionContext(args.session, args.contextMode ?? 'recent_3')
+  ])
+  const result = await api.generatePrompt({
     mode: args.mode,
     agentId: resolved.agentId,
     model: resolved.model,
@@ -102,6 +108,9 @@ export async function invokeActiveChatModel(args: {
     polishStyle: args.polishStyle,
     sessionTitle: args.session?.title,
     workspaceLabel: args.session?.workspaceLabel,
-    recentPrompt: args.session?.prompt
+    recentPrompt: args.session?.prompt,
+    conversationContext: sessionContext.text || undefined,
+    contextTurnCount: sessionContext.turnCount
   })
+  return { ...result, contextTurnCount: sessionContext.turnCount }
 }

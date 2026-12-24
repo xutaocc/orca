@@ -2,6 +2,8 @@ export type XtPromptGenerationMode = 'polish' | 'suggest' | 'rename'
 
 export type XtPromptPolishStyle = 'concise' | 'structured'
 
+export type XtContextMode = 'off' | 'recent_1' | 'recent_3' | 'recent_5'
+
 export type XtPromptGenerationRequest = {
   mode: XtPromptGenerationMode
   agentId: string | null
@@ -12,6 +14,8 @@ export type XtPromptGenerationRequest = {
   sessionTitle?: string
   workspaceLabel?: string
   recentPrompt?: string
+  conversationContext?: string
+  contextTurnCount?: number
 }
 
 export type XtPromptGenerationResult =

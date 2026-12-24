@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import type { XtSettings } from '../model/xt-session-target'
+import type { XtContextMode, XtSettings } from '../model/xt-session-target'
 
 type XtSettingsPanelProps = {
   settings: XtSettings
@@ -27,6 +27,20 @@ export function XtSettingsPanel({
           <X className="size-3.5" />
         </button>
       </div>
+
+      <label className="flex flex-col gap-1 rounded-md border border-border bg-background p-2">
+        <span className="text-xs font-medium">提示词上下文模式</span>
+        <select
+          value={settings.contextMode}
+          onChange={(event) => onUpdate({ contextMode: event.target.value as XtContextMode })}
+          className="rounded border border-border bg-background px-2 py-1 text-xs text-foreground outline-none focus:border-primary"
+        >
+          <option value="recent_3">参考最近 3 轮</option>
+          <option value="recent_5">参考最近 5 轮</option>
+          <option value="recent_1">参考最近 1 轮</option>
+          <option value="off">仅使用当前草稿（不带历史对话）</option>
+        </select>
+      </label>
 
       <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border bg-background p-2">
         <input

@@ -74,6 +74,7 @@ export function XtSessionToolsPanel(): React.JSX.Element {
           mode={activeTool}
           activeSession={view.activeSession}
           polishStyle={settings.polishStyle}
+          contextMode={settings.contextMode}
           onChangePolishStyle={(polishStyle) => updateSettings({ polishStyle })}
           onClose={() => setActiveTool('none')}
         />

@@ -1,4 +1,7 @@
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import type { XtContextMode } from '../../../../../shared/xt-session-tools/xt-prompt-generation-types'
+
+export type { XtContextMode }
 
 export type XtSessionTarget = {
   sessionId: string
@@ -22,6 +25,7 @@ export type XtSettings = {
   includeBots: boolean
   includeRemote: boolean
   polishStyle: XtPolishStyle
+  contextMode: XtContextMode
 }
 
 export type XtSessionItem = {

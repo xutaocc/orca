@@ -122,7 +122,8 @@ describe('collectXtSessions', () => {
         mode: 'visit',
         includeBots: false,
         includeRemote: true,
-        polishStyle: 'concise'
+        polishStyle: 'concise',
+        contextMode: 'recent_3'
       },
       now: 25_000
     })

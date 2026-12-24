@@ -61,12 +61,19 @@ function resolveGenerationParams(
 }
 
 function buildPromptForRequest(request: XtPromptGenerationRequest): string {
+  const conversationContext = (request.conversationContext ?? '').trim().slice(0, 5000)
   const contextLines = [
     request.workspaceLabel ? `工作区：${request.workspaceLabel}` : '',
     request.sessionTitle ? `当前会话标题：${request.sessionTitle}` : '',
-    request.recentPrompt ? `最近一条用户指令：${request.recentPrompt.slice(0, 600)}` : ''
+    !conversationContext && request.recentPrompt
+      ? `最近一条用户指令：${request.recentPrompt.slice(0, 600)}`
+      : ''
   ].filter(Boolean)
-  const contextBlock = contextLines.length > 0 ? `${contextLines.join('\n')}\n\n` : ''
+  const metaBlock = contextLines.length > 0 ? `${contextLines.join('\n')}\n` : ''
+  const transcriptBlock = conversationContext
+    ? `最近多轮对话上下文：\n${conversationContext}\n`
+    : ''
+  const contextBlock = `${metaBlock}${transcriptBlock}${metaBlock || transcriptBlock ? '\n' : ''}`
 
   if (request.mode === 'polish') {
     const draft = (request.draft ?? '').trim()

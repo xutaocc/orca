@@ -1,4 +1,9 @@
-import type { XtHistoryMode, XtPolishStyle, XtSettings } from '../model/xt-session-target'
+import type {
+  XtContextMode,
+  XtHistoryMode,
+  XtPolishStyle,
+  XtSettings
+} from '../model/xt-session-target'
 
 const STORAGE_KEY = 'xt-session-tools.settings.v1'
 
@@ -9,7 +14,8 @@ export const DEFAULT_XT_SETTINGS: XtSettings = {
   mode: 'visit',
   includeBots: true,
   includeRemote: true,
-  polishStyle: 'concise'
+  polishStyle: 'concise',
+  contextMode: 'recent_3'
 }
 
 const listeners = new Set<() => void>()
@@ -21,6 +27,10 @@ function isHistoryMode(value: unknown): value is XtHistoryMode {
 
 function isPolishStyle(value: unknown): value is XtPolishStyle {
   return value === 'concise' || value === 'structured'
+}
+
+function isContextMode(value: unknown): value is XtContextMode {
+  return value === 'off' || value === 'recent_1' || value === 'recent_3' || value === 'recent_5'
 }
 
 function parseSettings(raw: string | null): XtSettings {
@@ -50,7 +60,10 @@ function parseSettings(raw: string | null): XtSettings {
           : DEFAULT_XT_SETTINGS.includeRemote,
       polishStyle: isPolishStyle(record.polishStyle)
         ? record.polishStyle
-        : DEFAULT_XT_SETTINGS.polishStyle
+        : DEFAULT_XT_SETTINGS.polishStyle,
+      contextMode: isContextMode(record.contextMode)
+        ? record.contextMode
+        : DEFAULT_XT_SETTINGS.contextMode
     }
   } catch {
     return DEFAULT_XT_SETTINGS

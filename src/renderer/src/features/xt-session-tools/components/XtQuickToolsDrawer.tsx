@@ -9,13 +9,15 @@ import {
   type XtResolvedChatModel
 } from '../actions/xt-active-model-resolver'
 import { buildSuggestedSessionTitle, renameXtSession } from '../actions/xt-session-rename'
-import type { XtPolishStyle, XtSessionItem } from '../model/xt-session-target'
+import { contextModeLabel } from '../actions/xt-session-context-reader'
+import type { XtContextMode, XtPolishStyle, XtSessionItem } from '../model/xt-session-target'
 import type { XtActiveToolMode } from './XtActiveHeader'
 
 type XtQuickToolsDrawerProps = {
   mode: Exclude<XtActiveToolMode, 'none'>
   activeSession: XtSessionItem | null
   polishStyle: XtPolishStyle
+  contextMode: XtContextMode
   onChangePolishStyle: (style: XtPolishStyle) => void
   onClose: () => void
 }
@@ -24,6 +26,7 @@ export function XtQuickToolsDrawer({
   mode,
   activeSession,
   polishStyle,
+  contextMode,
   onChangePolishStyle,
   onClose
 }: XtQuickToolsDrawerProps): React.JSX.Element {
@@ -73,7 +76,8 @@ export function XtQuickToolsDrawer({
           session: activeSession,
           resolvedModel: latestModel,
           draft,
-          polishStyle
+          polishStyle,
+          contextMode
         })
         if (!result.ok) {
           setFeedback(result.error)
@@ -82,13 +86,17 @@ export function XtQuickToolsDrawer({
         const modelTag = result.fallbackUsed
           ? `${result.agentId} · ${result.model}（默认回退）`
           : `${result.agentId} · ${result.model}`
+        const turnNote =
+          result.contextTurnCount && result.contextTurnCount > 0
+            ? ` · 带 ${result.contextTurnCount} 轮对话`
+            : ''
         setUsedModelLabel(modelTag)
         if (targetMode === 'rename') {
           setTitleInput(result.text)
-          setFeedback(`已由 ${modelTag} 生成标题，确认后点击保存`)
+          setFeedback(`已由 ${modelTag}${turnNote} 生成标题，确认后点击保存`)
         } else {
           setGeneratedText(result.text)
-          setFeedback(`已由 ${modelTag} 生成`)
+          setFeedback(`已由 ${modelTag}${turnNote} 生成`)
         }
       } catch (error) {
         setFeedback(error instanceof Error ? error.message : '调用当前模型失败')
@@ -96,7 +104,7 @@ export function XtQuickToolsDrawer({
         setLoading(false)
       }
     },
-    [activeSession, draft, polishStyle]
+    [activeSession, contextMode, draft, polishStyle]
   )
 
   const copyText = async (text: string): Promise<void> => {
@@ -211,6 +219,7 @@ export function XtQuickToolsDrawer({
 
       <div className="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
         <span className="truncate">当前激活模型：{usedModelLabel ?? activeModelSummary}</span>
+        <span className="shrink-0">{contextModeLabel(contextMode)}</span>
       </div>
 
       {mode === 'polish' ? (
