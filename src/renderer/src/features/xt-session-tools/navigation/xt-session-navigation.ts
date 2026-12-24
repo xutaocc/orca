@@ -1,4 +1,5 @@
 import { requestNativeChatComposerFocus } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
+import { expandWorktreeAgentList } from '@/components/sidebar/workspace-card/activity/worktree-card-agents-expansion-state'
 import { activateAiVaultStructuredSession } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import {
   activateStructuredAgentSessionById,
@@ -10,8 +11,12 @@ import { activateAndRevealWorkspaceWithOutcome } from '@/lib/workspace/activatio
 import { requestScrollToCurrentWorkspaceReveal } from '@/lib/workspace/navigation/scroll-to-current-workspace-status'
 import { ipcOrRuntimeTargetForHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { useAppStore } from '@/store/index'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
+import { isRemoteExecutionHost } from '../model/xt-session-ranking'
 import type { XtSessionTarget } from '../model/xt-session-target'
 
 export type XtNavigationResult =
@@ -29,6 +34,86 @@ function findMatchingBot(target: XtSessionTarget) {
   return bots.find((bot) => folderWorkspaceKey(bot.folderWorkspaceId) === target.workspaceId)
 }
 
+function expandParentGroupIfCollapsed(workspaceId: string, hostId: ExecutionHostId): void {
+  const state = useAppStore.getState()
+  const collapsed = state.collapsedGroups
+  if (!collapsed || collapsed.size === 0) {
+    return
+  }
+  const wt = state.getKnownWorktreeById(workspaceId, hostId)
+  const keysToExpand = new Set<string>()
+  if (wt?.repoId) {
+    keysToExpand.add(wt.repoId)
+    const repo = state.repos.find((entry) => entry.id === wt.repoId)
+    if (repo?.projectGroupId) {
+      keysToExpand.add(repo.projectGroupId)
+    }
+  }
+  for (const folder of state.folderWorkspaces) {
+    if (folderWorkspaceKey(folder.id) === workspaceId) {
+      if (folder.projectGroupId) {
+        keysToExpand.add(folder.projectGroupId)
+      }
+      if (folder.projectId) {
+        keysToExpand.add(folder.projectId)
+      }
+    }
+  }
+  let changed = false
+  const next = new Set(collapsed)
+  for (const key of keysToExpand) {
+    if (next.delete(key)) {
+      changed = true
+    }
+  }
+  if (changed) {
+    state.setCollapsedGroups(next)
+  }
+}
+
+function centerActiveSidebarRow(isBot: boolean): boolean {
+  if (typeof document === 'undefined') {
+    return false
+  }
+  const selector = isBot
+    ? '[data-bot-sidebar-list] [aria-current="true"], [data-bot-sidebar-list] [data-active="true"]'
+    : '[data-workspace-agent-row][data-current="true"], [data-workspace-agent-row][data-focused-agent-pane="true"]'
+  const targetRow = document.querySelector<HTMLElement>(selector)
+  if (!targetRow) {
+    return false
+  }
+  targetRow.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  return true
+}
+
+function revealAndCenterSidebarSession(
+  workspaceId: string,
+  hostId: ExecutionHostId,
+  isBot: boolean
+): void {
+  if (!isBot) {
+    expandParentGroupIfCollapsed(workspaceId, hostId)
+    expandWorktreeAgentList(workspaceId, hostId)
+    if (!isRemoteExecutionHost(hostId) && hostId !== LOCAL_EXECUTION_HOST_ID) {
+      expandWorktreeAgentList(workspaceId, LOCAL_EXECUTION_HOST_ID)
+    }
+  }
+  window.requestAnimationFrame(() => {
+    requestScrollToCurrentWorkspaceReveal({ highlight: true })
+    const focused = selectFocusedChatTab(useAppStore.getState(), workspaceId)
+    if (focused) {
+      requestNativeChatComposerFocus(focused.id, { revealDraft: true })
+    }
+    window.requestAnimationFrame(() => {
+      if (!centerActiveSidebarRow(isBot)) {
+        window.setTimeout(() => {
+          centerActiveSidebarRow(isBot)
+        }, 120)
+      }
+    })
+  })
+}
+
 export async function openXtSession(target: XtSessionTarget): Promise<XtNavigationResult> {
   if (!target.sessionId || !target.workspaceId) {
     return { opened: false, reason: 'invalid_target' }
@@ -38,13 +123,7 @@ export async function openXtSession(target: XtSessionTarget): Promise<XtNavigati
   if (matchedBot) {
     await openBotHomeTab(matchedBot)
     const botWorkspaceId = folderWorkspaceKey(matchedBot.folderWorkspaceId)
-    window.requestAnimationFrame(() => {
-      requestScrollToCurrentWorkspaceReveal({ highlight: true })
-      const focused = selectFocusedChatTab(useAppStore.getState(), botWorkspaceId)
-      if (focused) {
-        requestNativeChatComposerFocus(focused.id, { revealDraft: true })
-      }
-    })
+    revealAndCenterSidebarSession(botWorkspaceId, matchedBot.hostId, true)
     return { opened: true, path: 'bot' }
   }
 
@@ -75,6 +154,7 @@ export async function openXtSession(target: XtSessionTarget): Promise<XtNavigati
       flashPane: true
     })
     if (activatedByTabId) {
+      revealAndCenterSidebarSession(target.workspaceId, hostId, false)
       return { opened: true, path: 'tab' }
     }
   }
@@ -85,6 +165,7 @@ export async function openXtSession(target: XtSessionTarget): Promise<XtNavigati
     target: runtimeTarget
   })
   if (activatedById) {
+    revealAndCenterSidebarSession(target.workspaceId, hostId, false)
     return { opened: true, path: 'tab' }
   }
 
@@ -100,6 +181,9 @@ export async function openXtSession(target: XtSessionTarget): Promise<XtNavigati
     undefined,
     runtimeTarget
   )
+  if (openedFromVault) {
+    revealAndCenterSidebarSession(target.workspaceId, hostId, false)
+  }
   return openedFromVault
     ? { opened: true, path: 'vault' }
     : { opened: false, reason: 'session_unavailable' }
