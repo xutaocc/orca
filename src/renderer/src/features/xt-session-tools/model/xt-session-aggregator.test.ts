@@ -3,6 +3,7 @@ import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-
 import type { AgentStatusEntry } from '../../../../../shared/agent-status/contracts/agent-status-types'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
 import { collectXtSessions } from './xt-session-aggregator'
+import { formatXtWorkspaceScopeLabel } from './xt-session-ranking'
 
 function makeTab(
   partial: Partial<Tab> & Pick<Tab, 'id' | 'entityId' | 'worktreeId' | 'label'>
@@ -346,5 +347,36 @@ describe('collectXtSessions', () => {
     expect(view2.pinnedItems.map((item) => item.id)).toEqual(['sess-a', 'sess-b'])
     expect(view1.pinnedItems[0]?.isActive).toBe(true)
     expect(view2.pinnedItems[0]?.isActive).toBe(true)
+  })
+
+  it('formats local and remote workspace scope labels consistently', () => {
+    expect(
+      formatXtWorkspaceScopeLabel({
+        isRemote: false,
+        hostLabel: null,
+        label: 'orca · mac-pure-orca'
+      })
+    ).toBe('本地 · orca · mac-pure-orca')
+    expect(
+      formatXtWorkspaceScopeLabel({
+        isRemote: false,
+        hostLabel: null,
+        label: 'Bots'
+      })
+    ).toBe('本地 · Bots')
+    expect(
+      formatXtWorkspaceScopeLabel({
+        isRemote: true,
+        hostLabel: '8845H',
+        label: 'orca · mac-pure-orca'
+      })
+    ).toBe('远程 · 8845H · orca · mac-pure-orca')
+    expect(
+      formatXtWorkspaceScopeLabel({
+        isRemote: true,
+        hostLabel: null,
+        label: 'orca · mac-pure-orca'
+      })
+    ).toBe('远程 · orca · mac-pure-orca')
   })
 })

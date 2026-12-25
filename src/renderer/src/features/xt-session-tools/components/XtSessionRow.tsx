@@ -1,4 +1,5 @@
 import { formatDurationCompact, formatRelativeTime } from '../actions/xt-session-rename'
+import { formatXtWorkspaceScopeLabel } from '../model/xt-session-ranking'
 import type { XtHistoryMode, XtSessionItem } from '../model/xt-session-target'
 import './xt-pulse.css'
 
@@ -107,7 +108,13 @@ export function XtSessionRow({
           </div>
           <div className="mt-0.5 flex items-center gap-1.5 truncate text-2xs text-muted-foreground">
             {showWorkspace ? (
-              <span className="truncate font-medium">{item.workspaceLabel}</span>
+              <span className="truncate font-medium">
+                {formatXtWorkspaceScopeLabel({
+                  isRemote: item.isRemote,
+                  hostLabel: item.hostLabel,
+                  label: item.workspaceLabel
+                })}
+              </span>
             ) : null}
             {relTime ? <span className="shrink-0">{relTime}</span> : null}
             <span className="shrink-0">·</span>

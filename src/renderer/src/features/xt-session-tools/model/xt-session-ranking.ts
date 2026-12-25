@@ -86,6 +86,17 @@ export function formatHostLabel(
   return parsed.targetId
 }
 
+export function formatXtWorkspaceScopeLabel(input: {
+  isRemote: boolean
+  hostLabel: string | null
+  label: string
+}): string {
+  if (input.isRemote) {
+    return input.hostLabel ? `远程 · ${input.hostLabel} · ${input.label}` : `远程 · ${input.label}`
+  }
+  return `本地 · ${input.label}`
+}
+
 function groupSessions(items: XtSessionItem[]): XtSessionGroup[] {
   const groups = new Map<string, XtSessionGroup>()
   for (const item of items) {

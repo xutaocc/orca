@@ -68,4 +68,5 @@
 1. **开发前必读**：进行任何新功能开发、原有功能改造、构建打包或上游同步前，必须先阅读 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md)。
 2. **上游兼容优先**：新功能必须独立目录隔离（`xt-*` 命名空间），对上游已有文件仅做最小化增量挂载，严禁大面积重写或顺手格式化未改动的上游代码。
 3. **多平台兼容与显式提醒**：所有功能开发与改造必须兼顾 macOS、Windows、Linux 多平台兼容（路径、Shell、进程、快捷键、权限、打包等，同步参考 [`docs/agents-md-refs/cross-platform-support.md`](./docs/agents-md-refs/cross-platform-support.md)）；若遇到确实绕不开的平台差异或兼容限制，**必须在回复、UI/运行时提示及改动日志中向用户明确提醒**（写明受影响平台、原因与规避方式），严禁静默忽略。
-4. **自动追加日志（强制）**：每次完成定制功能开发、改造或修复后，**在提交前必须自动**按统一模板将本次改动追加到 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md) 的「当前定制改动日志」末尾，无需等待用户额外提醒。
+4. **Web 端默认 6768 端口 & 桌面端互斥运行（防数据目录冲突）**：启动正式 Web 服务（`orcad`）时**默认必须使用 `6768` 端口**（`--port 6768`），以保持与手机 App 已有配对的无缝联通；同一数据目录（如默认 `~/Library/Application Support/orca`）与 `6768` 端口同一时间**只能启动桌面端（`myOrca.app` / `Orca.exe`）或 Web 端（`orcad`）中的一个**，严禁同时启动。启动任一端前必须先检查并停止另一端（macOS `launchd` 常驻 Web 服务须使用 `/Users/xutao/.myorca_web/myorca-web.sh stop`，不可直接 `kill`）；若确需临时并行调试，必须通过 `ORCA_USER_DATA` 指定独立临时目录并换用其他端口。
+5. **自动追加日志（强制）**：每次完成定制功能开发、改造或修复后，**在提交前必须自动**按统一模板将本次改动追加到 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md) 的「当前定制改动日志」末尾，无需等待用户额外提醒。

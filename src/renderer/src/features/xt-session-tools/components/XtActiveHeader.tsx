@@ -1,5 +1,6 @@
 import { Loader2, Pencil, RefreshCw, Settings, Sparkles, TrendingUp } from 'lucide-react'
 import type { XtQuickActionMode } from '../hooks/use-xt-quick-actions'
+import { formatXtWorkspaceScopeLabel } from '../model/xt-session-ranking'
 import type { XtSessionItem } from '../model/xt-session-target'
 
 type XtActiveHeaderProps = {
@@ -35,6 +36,13 @@ export function XtActiveHeader({
   onFocusActive
 }: XtActiveHeaderProps): React.JSX.Element {
   const busy = runningMode !== null
+  const activeScopeLabel = activeSession
+    ? formatXtWorkspaceScopeLabel({
+        isRemote: activeSession.isRemote,
+        hostLabel: activeSession.hostLabel,
+        label: activeSession.workspaceLabel
+      })
+    : null
 
   return (
     <div className="flex flex-col gap-2">
@@ -44,7 +52,9 @@ export function XtActiveHeader({
           className="min-w-0 flex-1 text-left"
           onClick={onFocusActive}
           title={
-            activeSession ? `${activeSession.workspaceLabel} · ${activeSession.title}` : undefined
+            activeSession && activeScopeLabel
+              ? `${activeScopeLabel} · ${activeSession.title}`
+              : undefined
           }
         >
           <div className="flex items-center gap-1.5 text-2xs text-muted-foreground">
@@ -56,10 +66,10 @@ export function XtActiveHeader({
                 后台
               </span>
             ) : null}
-            {activeSession ? (
+            {activeScopeLabel ? (
               <>
                 <span>·</span>
-                <span className="truncate">{activeSession.workspaceLabel}</span>
+                <span className="truncate">{activeScopeLabel}</span>
               </>
             ) : null}
           </div>

@@ -41,7 +41,12 @@
    - 仅运行改动范围内的 `oxfmt`、`oxlint`、`vitest` 与类型检查（注意 Bun 缺失时用 `--compiler=native`）；
    - 涉及 Web 端或 `orcad` 服务端改动时，运行 `pnpm run build:web` / `pnpm run build:orcad` 实测；
    - 涉及双端（桌面端 + Web 端）功能时，同步检查 Preload IPC 与 Web Preload API 两套桥接是否一致。
-3. **提交前强制动作（自动追加文档）**：在 `git commit` 之前（或同一次提交内），AI Agent **必须自动**按下方模板把本次改动追加到本文件「当前定制改动日志」末尾。
+3. **Web 端默认 6768 端口与运行互斥（手机 App 联通 & 防数据目录冲突）**：
+   - 启动正式 Web 服务（`orcad`）时**默认必须绑定 `6768` 端口**（`--port 6768`，与桌面端保持一致），确保手机 App 能够直接复用既有配对无缝联通，无需反复重新扫码。
+   - 同一用户数据目录（如 macOS 默认 `~/Library/Application Support/orca`，包含 `orcad.lock`、SQLite 会话库、PTY daemon 与配对表）同一时间**只能由桌面端或 Web 端（`orcad`）其中一个进程持有**，严禁同时启动。
+   - 切回桌面端前，先停止 Web 端（macOS `launchd` 常驻服务须执行 `/Users/xutao/.myorca_web/myorca-web.sh stop`，避免 `KeepAlive` 自动拉起）；切回 Web 端前，先完全退出桌面端再执行 `start`。
+   - 若确需临时并行调试，必须为调试实例显式指定独立的 `ORCA_USER_DATA` 目录与非 `6768` 端口，严禁共用正式数据目录。
+4. **提交前强制动作（自动追加文档）**：在 `git commit` 之前（或同一次提交内），AI Agent **必须自动**按下方模板把本次改动追加到本文件「当前定制改动日志」末尾。
 
 ## 5. AI Agent 自动追加改动日志规则（强制）
 
@@ -69,11 +74,31 @@
   `node config/scripts/workspace-package-build/build-workspace-packages.mjs && node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --compiler=native`
 - 本机的 macOS 27 SDK 会导致 Rust 与原生 Node 插件链接失败（`libSystem.B.tbd: unknown architecture`）。构建时需将 `SDKROOT` 设置为已安装的兼容 SDK，例如 `/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk`。
 - Rust 与 Swift 原生辅助程序依赖本机的临时工具链缓存。执行 `build:native` 时，需在 `PATH` 中保留 `CARGO_HOME`、`RUSTUP_HOME` 和 Rust 的 `bin` 目录。SwiftPM 可能出现 `BuildServerProtocol` 符号不匹配错误，构建时应复用已知兼容的 Swift 包装器/工具链，而不要修改仓库中的 Swift 源码。
-- 打包前先移除或移走仓库 `dist/` 下旧的失败构建目录。否则 Electron Builder 可能会递归把先前的 `dist/*/Orca.app` 再次打入，导致生成数 GB 的 `app.asar` 并最终触发 4.2 GB ASAR 体积上限失败。
-- 排查打包问题时，优先将输出目录指向仓库外部（例如 `-c.directories.output=/tmp/orca-final-output`）；若产物需保留在仓库内，`dist/` 下也只应保留当前这一次的输出。
-- 已验证可复用的缓存版 ARM64 构建顺序：`build:desktop`（配合上述 native 类型检查方案）→ `build:native` → `ensure:electron-runtime` → `node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg zip --arm64`。
-- 本地构建没有 Apple Developer 证书身份，Electron Builder 可能会跳过外层应用签名。本地自用产物需手动执行 ad-hoc 签名：`codesign --force --deep --sign - path/to/Orca.app`，并使用 `codesign --verify --deep --strict` 校验（注意：这并非 Apple 公证）。
-- 交付前必须验证最终产物：用 `file` 检查主二进制架构，对 DMG 执行 `hdiutil verify`，对 ZIP 执行 `unzip -tq`，并确认打包后的 Rust 终端宿主冒烟校验通过。若 `verify-packaged-rust-terminal-host` 失败，切勿分发该应用。
+- **定制身份隔离（强制，兼容上游与本机共存）**：
+  - 本机定制打包必须显式设置 `ORCA_CUSTOM_APP_NAME=myOrca`、`ORCA_CUSTOM_APP_ID=com.tangsen.myorca`（以及本地无 Apple 证书时 `CSC_IDENTITY_AUTO_DISCOVERY=false`），与上游官方 `Orca`（`com.stablyai.orca`）严格区分，避免 macOS TCC 权限（辅助功能/自动化）、Launch Services 注册与单实例锁冲突。
+  - 源码中 `config/electron-builder.config.cjs` 保持未设环境变量时回退为 `Orca` / `com.stablyai.orca`，不得写死定制名称，确保与上游发布配置兼容。
+- 打包前先移除或移走仓库 `dist/` 下旧的构建目录（例如移至 `/tmp/orca-old-dist-<日期>`）。否则 Electron Builder 可能会递归把先前的 `dist/*/myOrca.app`（或 `Orca.app`）再次打入，导致生成数 GB 的 `app.asar` 并最终触发 4.2 GB ASAR 体积上限失败。
+- 排查打包问题时，优先将输出目录指向仓库外部（例如 `-c.directories.output=/tmp/orca-final-output`）；若产物需保留在仓库内，`dist/` 下也只应保留当前这一次的输出（如 `-c.directories.output=dist/myorca-<时间戳>`）。
+- 已验证可复用的 ARM64 定制构建顺序：
+  1. 完整构建：`build:desktop`（配合上述 native 类型检查方案）→ `build:native` → `ensure:electron-runtime`（若未改动 Rust/Swift 原生代码且 `out/native/` 已有缓存，可直接 `pnpm run build:desktop:assets && pnpm run ensure:electron-runtime` 增量构建）。
+  2. 打包 `myOrca` DMG 与 ZIP：
+     ```bash
+     ORCA_BACKGROUND_LAUNCH=1 \
+     SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk \
+     ORCA_CUSTOM_APP_NAME=myOrca \
+     ORCA_CUSTOM_APP_ID=com.tangsen.myorca \
+     CSC_IDENTITY_AUTO_DISCOVERY=false \
+     node config/scripts/desktop-distribution/macos/build-mac-local.mjs dmg zip --arm64 -c.directories.output=dist/myorca-<时间戳>
+     ```
+- **ad-hoc 签名与权限隔离（强制）**：本地构建没有 Apple Developer 证书身份，Electron Builder 会跳过外层应用签名。本地自用产物必须手动执行带定制 identifier 的 ad-hoc 签名并校验（注意：这并非 Apple 公证）：
+  ```bash
+  codesign --force --deep --sign - --identifier com.tangsen.myorca path/to/myOrca.app
+  codesign --verify --deep --strict path/to/myOrca.app
+  codesign -dv path/to/myOrca.app 2>&1 | grep -E 'Identifier=|Signature='
+  ```
+  确认输出 `Identifier=com.tangsen.myorca` 与 `Signature=adhoc`；生成的 `myOrca.app` 需在 macOS「系统设置 → 隐私与安全性」中与上游 `Orca.app` 分别授予辅助功能（Accessibility）和自动化（Automation）权限。
+- 交付前必须验证最终产物：用 `file path/to/myOrca.app/Contents/MacOS/myOrca` 检查主二进制架构（`arm64`），对 DMG 执行 `hdiutil verify`，对 ZIP 执行 `unzip -tq`，并确认打包日志中 `verify-packaged-daemon-entry`、`macos-terminal-host`、`verify-packaged-rust-terminal-host`、`generate-node-compile-cache` 均输出 `OK`。若 `verify-packaged-rust-terminal-host` 失败，切勿分发该应用。
+- 启动新打包的 `myOrca.app` 前，若 `6768` 的常驻 Web 服务正在运行，须先执行 `/Users/xutao/.myorca_web/myorca-web.sh stop` 释放默认数据目录锁。
 
 # Windows x64 桌面端构建
 
@@ -117,6 +142,12 @@
   - **行为说明**：明确 `xt-*` 独立目录隔离原则、上游文件薄接入层边界、macOS / Windows / Linux 多平台兼容要求及绕不开问题时的显式提醒机制、单文件 `max-lines <= 300` / `orcad` ASCII / RPC 目录同步约束、优先 `git merge` 的上游同步流程，以及要求后续 AI Agent 每次定制开发后自动按统一模板追加改动日志。
   - **平台兼容说明**：纯文档规范，macOS / Windows / Linux 均适用。
   - **上游冲突边界**：`AGENTS.md` 冲突时保留上游规则正文，仅在末尾保留「定制开发约束、桌面端构建与上游同步」引用段；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
+- `2026-12-25`（`xt-session-tools` 本地/远程前缀统一）：
+  - **新增独立文件**：无
+  - **触碰的上游文件**：无（全部改动隔离在 `src/renderer/src/features/xt-session-tools/`：`model/xt-session-ranking.ts`、`model/xt-session-aggregator.test.ts`、`XtSessionToolsPanel.tsx`、`components/XtActiveHeader.tsx`、`components/XtSessionRow.tsx`）
+  - **行为说明**：新增统一格式化函数 `formatXtWorkspaceScopeLabel`，在分组标题（最近完成/操作/访问）、顶部当前会话卡片及置顶「待处理 / 执行中」行中，对本地工作区与本地 Bots 统一显示 `本地 · <名称>`，对远程主机显示 `远程 · <主机名> · <名称>`（无主机名时兜底 `远程 · <名称>`），避免本地与远程同名工作区混淆。
+  - **平台兼容说明**：纯渲染层字符串展示，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
+  - **上游冲突边界**：全部位于独立目录 `src/renderer/src/features/xt-session-tools/`，零上游冲突。
 
 ## 上游同步流程
 
