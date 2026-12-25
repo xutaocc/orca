@@ -59,6 +59,12 @@
 
 修改涉及 `git`、`gh`、源码管理或代码评审相关逻辑时，请先阅读 [`docs/agents-md-refs/git-workflow.md`](./docs/agents-md-refs/git-workflow.md)。
 
-# 桌面端构建、定制改动与上游同步
+# 定制开发约束、桌面端构建与上游同步
 
-本定制分支（`myxt-main-261224` / `mac-pure-orca`）的 macOS ARM64 / Windows x64 桌面端构建流程、当前定制改动日志以及上游同步规范已拆分为独立文档，请先阅读 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md)。每当定制分支有新改动时，请及时更新该文档。
+本定制分支（`myxt-main-261224` / `mac-pure-orca`）基于上游 `origin/main` 长期演进，所有定制开发规范、上游兼容性要求、桌面端构建流程、改动日志与上游同步流程均维护在 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md)。
+
+**AI Agent 硬性约束（每次定制开发必须遵守）：**
+
+1. **开发前必读**：进行任何新功能开发、原有功能改造、构建打包或上游同步前，必须先阅读 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md)。
+2. **上游兼容优先**：新功能必须独立目录隔离（`xt-*` 命名空间），对上游已有文件仅做最小化增量挂载，严禁大面积重写或顺手格式化未改动的上游代码。
+3. **自动追加日志（强制）**：每次完成定制功能开发、改造或修复后，**在提交前必须自动**按统一模板将本次改动追加到 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md) 的「当前定制改动日志」末尾，无需等待用户额外提醒。

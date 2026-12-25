@@ -1,3 +1,51 @@
+# 定制开发规范与上游兼容性约束（AI Agent 必读）
+
+本分支（`myxt-main-261224` / `mac-pure-orca`）基于上游官方 `origin/main` 维护。后续所有新增功能与原有功能改造，都必须以**“长期低冲突同步上游 `main`”**为第一工程约束。
+
+## 1. 架构隔离与命名空间原则
+
+- **新功能必须落在独立目录**：
+  - 渲染进程功能模块：`src/renderer/src/features/xt-<模块>/`
+  - 主进程 / `orcad` 服务端模块：`src/main/xt-<模块>/`
+  - 共享类型与协议：`src/shared/xt-<模块>/`、`src/shared/rpc-contract/xt-<模块>-params.ts`
+  - 侧边栏/设置页/Web 运行时新增辅助逻辑：单独新建 `*-xt-*.ts` 或独立小文件（如 `sidebar-web-primary-host.ts`、`web-remote-environment-pool.ts`、`use-reissue-runtime-grant.ts`），不要把大段逻辑直接塞进上游原有文件。
+- **独立接口命名空间**：新增 Runtime RPC、IPC 通道、localStorage 键、CSS 类名前缀统一使用 `xt` 前缀（如 `xtSessionTools.*`、`xtWebAdmin.*`、`xt-*`），避免与上游未来新增功能发生命名冲突。
+- **不改写上游既有语义**：尽量通过新增方法或包装层扩展能力，不要破坏上游原有函数签名、默认行为或桌面端默认发布配置（例如 `ORCA_CUSTOM_APP_NAME` / `ORCA_CUSTOM_APP_ID` 仅在显式配置时生效）。
+
+## 2. 上游已有文件的最小侵入边界
+
+- **薄接入层原则**：上游已有文件原则上只允许“胶水挂载”（建议控制在 1~15 行以内，如 import、Tab/路由/RPC/IPC 注册、单点守卫或 1 行辅助函数调用），业务逻辑全部抽离到独立文件中。
+- **禁止顺手改动无关代码**：严禁顺手重构、重排或全文件格式化未修改的上游代码，避免制造无意义的 diff 放大合并冲突。
+- **遵守单文件行数与构建契约**：
+  - 仓库 `oxlint` 强制 `max-lines <= 300`，触碰接近 300 行的上游文件（如 `core.ts`、`web-runtime-session.ts`）时，优先将新代码抽到独立文件再引入，不要把原文件撑爆。
+  - 会被打入 `orcad` 服务端的源码不得在正则字面量等位置写入未转义的非 ASCII 字符（请使用 `\uXXXX` 转义），确保 `pnpm run build:orcad` 的 ASCII 校验通过。
+  - 凡新增或修改 RPC 参数 Schema，必须运行 `pnpm run generate:rpc-params-catalog` 同步更新 `src/shared/rpc-contract/rpc-params-catalog.generated.ts`，并用 `pnpm run verify:rpc-params-catalog` 校验。
+- **文档冲突边界**：`AGENTS.md` 保持精炼入口，详细构建经验、定制日志与流程约束统一写入本文件，减少同步上游 `AGENTS.md` 时的冲突面。
+
+## 3. 每次开发的标准流程约束
+
+1. **开发前评估**：先列出本次将新建的独立文件与必须触碰的上游文件清单；若某个上游文件预计改动超过 20 行，先思考能否进一步抽离为独立模块。
+2. **开发中验证**：
+   - 仅运行改动范围内的 `oxfmt`、`oxlint`、`vitest` 与类型检查（注意 Bun 缺失时用 `--compiler=native`）；
+   - 涉及 Web 端或 `orcad` 服务端改动时，运行 `pnpm run build:web` / `pnpm run build:orcad` 实测；
+   - 涉及双端（桌面端 + Web 端）功能时，同步检查 Preload IPC 与 Web Preload API 两套桥接是否一致。
+3. **提交前强制动作（自动追加文档）**：在 `git commit` 之前（或同一次提交内），AI Agent **必须自动**按下方模板把本次改动追加到本文件「当前定制改动日志」末尾。
+
+## 4. AI Agent 自动追加改动日志规则（强制）
+
+- **触发时机**：每次完成新功能开发、原有功能定制改造、重要 Bug 修复或构建/同步流程更新，均须**自动执行追加**，不得等待用户提醒，也不得删除或覆盖历史条目。
+- **追加位置**：本文件 `## 当前定制改动日志` 列表的最末尾。
+- **统一记录模板**（提交前若尚无 commit 哈希，可先写日期与主题，或提交后补齐哈希；同一提交内可直接写日期 + 功能标识）：
+  ```markdown
+  - `<YYYY-MM-DD>`（`<commit哈希或模块标识>`）`<一句话概括本次改动>`：
+    - **新增独立文件**：`<路径列表，若无则写“无”>`
+    - **触碰的上游文件**：`<路径列表及改动性质，若无则写“无”>`
+    - **行为说明**：`<核心功能、配置项或修复点>`
+    - **上游冲突边界**：`<同步上游时的保留/重放策略>`
+  ```
+
+---
+
 # macOS ARM64 桌面端构建
 
 以下记录来自本机 Apple Silicon macOS 上已验证通过的桌面端构建流程。
@@ -50,11 +98,20 @@
 - `e31258e`..`4c349d3`：在 `src/renderer/src/features/xt-session-tools/` 中优化 `xt-session-tools`：通过 `useStructuredChatTabNames()` 解析远程/原生会话标题并通过 `runtimeEnvironments` 映射远程 `runtime:<uuid>` 主机名，将置顶待处理/执行中区块移至模式/条数控制下方，移除顶部 `XT原生` 标签，在面板内非阻塞可编辑浮窗（`XtResultPopover.tsx`）中展示提示词优化与下一步建议结果（支持关闭与复制并关闭），并通过 `structuredAgentSessionDraftScopeKey(session.id)` 读写聊天草稿。未触碰任何上游入口文件。
 - `32c9e85d0a8`：`xt-session-tools` 运行状态与 `orcad` ASCII 校验修复，涉及 `src/renderer/src/features/xt-session-tools/`（`model/xt-session-status.ts`、`model/xt-session-target.ts`、`model/xt-session-aggregator.ts`、`model/xt-session-ranking.ts`、`components/XtSessionRow.tsx`、`components/XtActiveHeader.tsx`）与 `src/main/xt-session-tools/xt-prompt-generation-core.ts`：将仅剩后台监控任务的会话（`workingMode === 'monitoring'`）排除出置顶运行区并归类为 `done`（附带低调灰色 `后台` 标签）；置顶运行会话改用侧边栏稳定顺序（`categoryRank` → `sortOrder` → `id`）替代易抖动的 `updatedAt`；将 `xt-prompt-generation-core.ts` 正则中的非 ASCII 字符改为 `\uXXXX` 转义以通过 `pnpm run build:orcad` 的 ASCII 校验。未触碰任何上游入口文件。
 - `50303245155`：`xt-web-admin` Web 端多主机对齐、移动端设置与分享链接二次复制，涉及 `src/shared/xt-web-admin/xt-web-admin-types.ts`、`src/shared/rpc-contract/xt-web-admin-params.ts`、`src/main/xt-web-admin/`（`xt-web-admin-rpc.ts`、`xt-web-admin-sharing.ts`）、`src/renderer/src/web/`（`pairing/web-remote-environment-codec.ts`、`runtime/client/web-remote-environment-pool.ts`、`runtime/client/web-runtime-session.ts`、`preload-api/runtime/web-pairing-verify.ts`、`preload-api/runtime/web-runtime-environments-api.ts`、`preload-api/host-capabilities/web-mobile-api.ts`）、`src/renderer/src/components/sidebar/worktree-list/controls/`（`sidebar-web-primary-host.ts`、`sidebar-host-options.ts`）以及 `src/renderer/src/components/settings/`（`runtime-environments/pairing/use-reissue-runtime-grant.ts`、`RuntimeAccessGrantList.tsx`、`RuntimePairingUrlGenerator.tsx`、`use-runtime-environment-catalog.ts`、`settings-remote-security-section-renderers.tsx`、`settings-setup-workflow-section-renderers.tsx`、`settings-navigation-capability-sections.ts`）：Web 端从主服务器 `orca-environments.json` 自动同步并直连多台远程服务器，隐藏占位本地主机并显示主服务器真实机器名，在 Web 端开放「远程服务器」分享管理与「移动端」设置面板，并为桌面端与 Web 端统一增加有效链接过期时间/`永久` 显示及安全无感二次复制（`复制链接` / `复制 Web`）。对上游入口文件的触碰仅限于 `src/main/runtime/rpc/`（`core.ts`、`dispatch/dispatcher-stream-options.ts`、`server/runtime-rpc-device-dispatch.ts`、`server/runtime-rpc.ts`、`methods/lazy-integration-rpc-method-groups.ts`、`methods/rpc-method-registry.ts`）中的增量 `webAdminSharing` 上下文挂载、`src/main/ipc/mobile.ts` 与 `src/main/ipc/register-lazy-mobile-handlers.ts` 中的 `mobile:reissueRuntimeAccessLink`、`src/preload/api/mobile/`（`mobile-api.ts`、`mobile-bridge.ts`）、`src/shared/remote-runtime/host-catalog/runtime-access-grants.ts` 以及重新生成的 `src/shared/rpc-contract/rpc-params-catalog.generated.ts`。
+- `2026-12-25`（`docs/agents-md-refs` 规范化）：
+  - **新增独立文件**：`docs/agents-md-refs/myorca-builds-and-custom-changes.md`（从 `AGENTS.md` 拆分并补充定制开发规范）
+  - **触碰的上游文件**：`AGENTS.md`（全文汉化并在末尾以精炼路径引用与 3 条 AI Agent 硬性约束替代长篇定制说明）
+  - **行为说明**：明确 `xt-*` 独立目录隔离原则、上游文件薄接入层边界、单文件 `max-lines <= 300` / `orcad` ASCII / RPC 目录同步约束、优先 `git merge` 的上游同步流程，以及要求后续 AI Agent 每次定制开发后自动按统一模板追加改动日志。
+  - **上游冲突边界**：`AGENTS.md` 冲突时保留上游规则正文，仅在末尾保留「定制开发约束、桌面端构建与上游同步」引用段；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
 
 ## 上游同步流程
 
-- 同步前先执行 `git fetch origin main`，逐条检查 `origin/main..myxt-main-261224` 中的提交，并保持每个定制提交独立。
-- 先基于上游完成 rebase 或 merge，再按上述顺序重新应用各定制提交。严禁将生成的 `dist/` 产物提交进源码历史。
-- 最高冲突风险文件包括：插件 Host API 表、插件 Host API 绑定、`HelpMenuItems.tsx`、`electron-builder.config.cjs` 以及本文件。请手动解决冲突并针对每个改动区域重跑对应检查。
-- 始终通过 `ORCA_CUSTOM_APP_NAME` 和 `ORCA_CUSTOM_APP_ID` 控制定制应用身份；上游发布构建必须继续默认使用 `Orca` 名称与 `com.stablyai.orca`。
-- 同步完成后检查 `git diff origin/main...HEAD`，运行针对性检查，并在推送前立即运行一次 `pnpm check:changed`。推送前务必将新的定制提交记录到本文件中。
+- **同步前盘点**：先执行 `git fetch origin main`（或官方 `upstream/main`），用 `git diff --name-status origin/main...HEAD` 核对当前触碰的上游文件，确认高风险冲突点。
+- **优先使用 `git merge`**：由于本分支积累了较多定制提交，同步上游时**优先使用 `git merge`**（一次性解决最终态冲突），避免对几十个历史提交逐条 `rebase` 反复解同一处冲突。严禁将生成的 `dist/` 产物提交进源码历史。
+- **当前高冲突风险文件清单**（同步时重点人工复核）：
+  - Web 多主机与管理桥接：`src/renderer/src/web/preload-api/runtime/web-runtime-environments-api.ts`、`src/renderer/src/web/runtime/client/web-runtime-session.ts`、`src/renderer/src/web/preload-api/host-capabilities/web-mobile-api.ts`
+  - 界面与入口挂载：`src/renderer/src/components/settings/runtime-environments/pairing/RuntimeAccessGrantList.tsx`、`src/renderer/src/components/sidebar/worktree-list/controls/sidebar-host-options.ts`、`src/renderer/src/components/sidebar/chrome/HelpMenuItems.tsx`、`config/electron-builder.config.cjs`、`AGENTS.md`
+  - 插件 Host API 表与绑定：`src/shared/plugins/workers/plugin-host-api-workspace-methods.ts`、`src/main/plugins/workers/host-api/plugin-host-workspace-method-bindings.ts`
+- **自动生成文件处理**：`src/shared/rpc-contract/rpc-params-catalog.generated.ts` 若冲突，直接采用上游版本后重新运行 `pnpm run generate:rpc-params-catalog` 生成，切勿手工拼接。
+- **定制身份隔离**：始终通过 `ORCA_CUSTOM_APP_NAME` 和 `ORCA_CUSTOM_APP_ID` 控制定制应用身份；上游发布构建必须继续默认使用 `Orca` 名称与 `com.stablyai.orca`。
+- **同步后验证与记录**：同步完成后检查 `git diff origin/main...HEAD`，运行针对性 lint/typecheck/测试，推送前按需运行 `pnpm check:changed`，并将本次上游同步基线及解决的关键冲突追加记录到本文件「当前定制改动日志」中。
