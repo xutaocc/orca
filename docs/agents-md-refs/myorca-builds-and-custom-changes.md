@@ -252,9 +252,16 @@
   - **行为说明**：在 `AGENTS.md` 与 `docs/agents-md-refs/myorca-builds-and-custom-changes.md` 中完整记录当前 Windows 编译工具链与依赖路径清单（`C:\orca-build-seanettle` 下的 Node 24、pnpm/store/cache、VS 2022 Build Tools/MSBuild、Rust/Cargo/Rustup、Electron/Builder 缓存，以及 ServBay Python/Bun、Git `connect.exe` 代理与 `%APPDATA%\orca` 数据目录），新增可复用的 `xt-win-build-env.ps1` 供拉取代码后直接加载并在其他机器缺项时自动探测回退；同时规定任意平台新发现或新增编译环境时必须主动回写至 `AGENTS.md` 与构建文档；顺便在 `xt-web-process.mjs` 中排除 `orcad` 拉起的 `browser-sidecar-profile` `Orca.exe` 子进程，避免桌面端互斥检测误报。
   - **平台兼容说明**：`xt-win-build-env.ps1` 面向 Windows PowerShell 环境加载与路径探测；macOS / Linux 遵循相同「缺失自愈 + 持久化回写 `AGENTS.md`」约束。
   - **上游冲突边界**：新增脚本位于独立目录 `config/scripts/xt-web/`，零上游冲突；`AGENTS.md` 仅触碰末尾定制段。
+- `2026-12-25`（`docs/agents` Git 单分支精准拉取规范）：
+  - **新增独立文件**：无
+  - **触碰的上游文件**：`AGENTS.md`（在末尾定制约束新增第 7 条「Git 单分支精准拉取」）
+  - **行为说明**：明确规定日常更新仅按目标分支精准拉取（`git fetch origin mac-pure-orca` / `main`），避免 `git fetch --all` 或通配 refspec 拉取远程上千个无关分支；新机器首次克隆推荐 `git clone --filter=blob:none --single-branch -b mac-pure-orca <url>`（保留完整提交图且不破坏 `merge-base`，不建议使用 `--depth=1` 浅克隆）。
+  - **平台兼容说明**：纯 Git 操作规范，macOS / Windows / Linux 均适用。
+  - **上游冲突边界**：`AGENTS.md` 仅触碰末尾定制段，同步上游时保留末尾定制约束段即可；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
 
 ## 上游同步流程
 
+- **单分支精准拉取**：仅按需拉取目标分支（`git fetch origin main`、`git fetch origin mac-pure-orca`），并将 `remote.origin.fetch` 限制为所需分支，避免拉取远程上千个无关开发分支。新机器首次克隆优先使用 `git clone --filter=blob:none --single-branch -b mac-pure-orca <url>`。
 - **同步前盘点**：先执行 `git fetch origin main`（或官方 `upstream/main`），用 `git diff --name-status origin/main...HEAD` 核对当前触碰的上游文件，确认高风险冲突点。
 - **优先使用 `git merge`**：由于本分支积累了较多定制提交，同步上游时**优先使用 `git merge`**（一次性解决最终态冲突），避免对几十个历史提交逐条 `rebase` 反复解同一处冲突。严禁将生成的 `dist/` 产物提交进源码历史。
 - **当前高冲突风险文件清单**（同步时重点人工复核）：
