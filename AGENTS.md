@@ -67,4 +67,5 @@
 
 1. **开发前必读**：进行任何新功能开发、原有功能改造、构建打包或上游同步前，必须先阅读 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md)。
 2. **上游兼容优先**：新功能必须独立目录隔离（`xt-*` 命名空间），对上游已有文件仅做最小化增量挂载，严禁大面积重写或顺手格式化未改动的上游代码。
-3. **自动追加日志（强制）**：每次完成定制功能开发、改造或修复后，**在提交前必须自动**按统一模板将本次改动追加到 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md) 的「当前定制改动日志」末尾，无需等待用户额外提醒。
+3. **多平台兼容与显式提醒**：所有功能开发与改造必须兼顾 macOS、Windows、Linux 多平台兼容（路径、Shell、进程、快捷键、权限、打包等，同步参考 [`docs/agents-md-refs/cross-platform-support.md`](./docs/agents-md-refs/cross-platform-support.md)）；若遇到确实绕不开的平台差异或兼容限制，**必须在回复、UI/运行时提示及改动日志中向用户明确提醒**（写明受影响平台、原因与规避方式），严禁静默忽略。
+4. **自动追加日志（强制）**：每次完成定制功能开发、改造或修复后，**在提交前必须自动**按统一模板将本次改动追加到 [`docs/agents-md-refs/myorca-builds-and-custom-changes.md`](./docs/agents-md-refs/myorca-builds-and-custom-changes.md) 的「当前定制改动日志」末尾，无需等待用户额外提醒。

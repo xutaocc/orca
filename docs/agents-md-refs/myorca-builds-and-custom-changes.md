@@ -22,16 +22,28 @@
   - 凡新增或修改 RPC 参数 Schema，必须运行 `pnpm run generate:rpc-params-catalog` 同步更新 `src/shared/rpc-contract/rpc-params-catalog.generated.ts`，并用 `pnpm run verify:rpc-params-catalog` 校验。
 - **文档冲突边界**：`AGENTS.md` 保持精炼入口，详细构建经验、定制日志与流程约束统一写入本文件，减少同步上游 `AGENTS.md` 时的冲突面。
 
-## 3. 每次开发的标准流程约束
+## 3. 多平台兼容约束（macOS / Windows / Linux）
 
-1. **开发前评估**：先列出本次将新建的独立文件与必须触碰的上游文件清单；若某个上游文件预计改动超过 20 行，先思考能否进一步抽离为独立模块。
+- **默认按三端兼容方式设计**（详细底线见 [`cross-platform-support.md`](./cross-platform-support.md)）：
+  - **路径与换行**：严禁硬编码 `/` 拼接系统路径或假设大小写敏感；处理文件路径优先使用 `node:path` 与仓库已有跨平台路径工具，文本分割统一兼容 `\r?\n`。
+  - **进程与 Shell**：优先复用仓库进程包装器（如 `@orca/process-host`），不要假设默认 Shell 是 `zsh`/`bash` 或存在 POSIX 专属命令（如 `lsof`、`pkill`、`chmod`、`launchctl`）；若必须按平台调用系统工具，需在运行时通过 `process.platform` 做好分支保护。
+  - **快捷键与 UI 行为**：快捷键、菜单、剪贴板、窗口焦点、系统托盘/菜单栏、文件系统权限等行为必须具备平台感知能力；同时兼顾远程主机跨平台组合（例如 macOS 客户端连 Linux/Windows 远程主机）。
+  - **构建与打包脚本**：新增配置或打包参数时不得破坏其他平台构建链路（macOS ARM64、Windows x64、Linux）。
+- **绕不开的兼容问题必须明确提醒（强制）**：
+  1. **向用户显式提醒**：只要某项功能或实现方式在 macOS / Windows / Linux 任一平台存在无法绕开的差异、功能受限、需要额外系统权限或依赖特定运行方式（例如 `launchd` vs `systemd` vs Windows 服务、macOS TCC 权限、Windows 文件锁等），**必须在方案沟通或交付回复中单独醒目提醒用户**，写明：受影响平台、原因、实际表现以及推荐替代/规避方式，严禁静默降级或默认忽略。
+  2. **运行时/UI 明确反馈**：在受限平台上不得静默失败或直接抛未捕获异常，应做安全降级并给出清晰的中文提示。
+  3. **文档留痕**：在下方「当前定制改动日志」的 `平台兼容说明` 中同步记录该限制，确保后续在其他平台构建或维护时一目了然。
+
+## 4. 每次开发的标准流程约束
+
+1. **开发前评估**：先列出本次将新建的独立文件与必须触碰的上游文件清单；同步评估 macOS / Windows / Linux 三端兼容性，若存在绕不开的平台限制，开发前即向用户说明。若某个上游文件预计改动超过 20 行，先思考能否进一步抽离为独立模块。
 2. **开发中验证**：
    - 仅运行改动范围内的 `oxfmt`、`oxlint`、`vitest` 与类型检查（注意 Bun 缺失时用 `--compiler=native`）；
    - 涉及 Web 端或 `orcad` 服务端改动时，运行 `pnpm run build:web` / `pnpm run build:orcad` 实测；
    - 涉及双端（桌面端 + Web 端）功能时，同步检查 Preload IPC 与 Web Preload API 两套桥接是否一致。
 3. **提交前强制动作（自动追加文档）**：在 `git commit` 之前（或同一次提交内），AI Agent **必须自动**按下方模板把本次改动追加到本文件「当前定制改动日志」末尾。
 
-## 4. AI Agent 自动追加改动日志规则（强制）
+## 5. AI Agent 自动追加改动日志规则（强制）
 
 - **触发时机**：每次完成新功能开发、原有功能定制改造、重要 Bug 修复或构建/同步流程更新，均须**自动执行追加**，不得等待用户提醒，也不得删除或覆盖历史条目。
 - **追加位置**：本文件 `## 当前定制改动日志` 列表的最末尾。
@@ -41,6 +53,7 @@
     - **新增独立文件**：`<路径列表，若无则写“无”>`
     - **触碰的上游文件**：`<路径列表及改动性质，若无则写“无”>`
     - **行为说明**：`<核心功能、配置项或修复点>`
+    - **平台兼容说明**：`<macOS / Windows / Linux 均兼容；若存在绕不开的平台差异/限制，必须写明受影响平台、原因与规避方式>`
     - **上游冲突边界**：`<同步上游时的保留/重放策略>`
   ```
 
@@ -100,8 +113,9 @@
 - `50303245155`：`xt-web-admin` Web 端多主机对齐、移动端设置与分享链接二次复制，涉及 `src/shared/xt-web-admin/xt-web-admin-types.ts`、`src/shared/rpc-contract/xt-web-admin-params.ts`、`src/main/xt-web-admin/`（`xt-web-admin-rpc.ts`、`xt-web-admin-sharing.ts`）、`src/renderer/src/web/`（`pairing/web-remote-environment-codec.ts`、`runtime/client/web-remote-environment-pool.ts`、`runtime/client/web-runtime-session.ts`、`preload-api/runtime/web-pairing-verify.ts`、`preload-api/runtime/web-runtime-environments-api.ts`、`preload-api/host-capabilities/web-mobile-api.ts`）、`src/renderer/src/components/sidebar/worktree-list/controls/`（`sidebar-web-primary-host.ts`、`sidebar-host-options.ts`）以及 `src/renderer/src/components/settings/`（`runtime-environments/pairing/use-reissue-runtime-grant.ts`、`RuntimeAccessGrantList.tsx`、`RuntimePairingUrlGenerator.tsx`、`use-runtime-environment-catalog.ts`、`settings-remote-security-section-renderers.tsx`、`settings-setup-workflow-section-renderers.tsx`、`settings-navigation-capability-sections.ts`）：Web 端从主服务器 `orca-environments.json` 自动同步并直连多台远程服务器，隐藏占位本地主机并显示主服务器真实机器名，在 Web 端开放「远程服务器」分享管理与「移动端」设置面板，并为桌面端与 Web 端统一增加有效链接过期时间/`永久` 显示及安全无感二次复制（`复制链接` / `复制 Web`）。对上游入口文件的触碰仅限于 `src/main/runtime/rpc/`（`core.ts`、`dispatch/dispatcher-stream-options.ts`、`server/runtime-rpc-device-dispatch.ts`、`server/runtime-rpc.ts`、`methods/lazy-integration-rpc-method-groups.ts`、`methods/rpc-method-registry.ts`）中的增量 `webAdminSharing` 上下文挂载、`src/main/ipc/mobile.ts` 与 `src/main/ipc/register-lazy-mobile-handlers.ts` 中的 `mobile:reissueRuntimeAccessLink`、`src/preload/api/mobile/`（`mobile-api.ts`、`mobile-bridge.ts`）、`src/shared/remote-runtime/host-catalog/runtime-access-grants.ts` 以及重新生成的 `src/shared/rpc-contract/rpc-params-catalog.generated.ts`。
 - `2026-12-25`（`docs/agents-md-refs` 规范化）：
   - **新增独立文件**：`docs/agents-md-refs/myorca-builds-and-custom-changes.md`（从 `AGENTS.md` 拆分并补充定制开发规范）
-  - **触碰的上游文件**：`AGENTS.md`（全文汉化并在末尾以精炼路径引用与 3 条 AI Agent 硬性约束替代长篇定制说明）
-  - **行为说明**：明确 `xt-*` 独立目录隔离原则、上游文件薄接入层边界、单文件 `max-lines <= 300` / `orcad` ASCII / RPC 目录同步约束、优先 `git merge` 的上游同步流程，以及要求后续 AI Agent 每次定制开发后自动按统一模板追加改动日志。
+  - **触碰的上游文件**：`AGENTS.md`（全文汉化并在末尾以精炼路径引用与 4 条 AI Agent 硬性约束替代长篇定制说明）
+  - **行为说明**：明确 `xt-*` 独立目录隔离原则、上游文件薄接入层边界、macOS / Windows / Linux 多平台兼容要求及绕不开问题时的显式提醒机制、单文件 `max-lines <= 300` / `orcad` ASCII / RPC 目录同步约束、优先 `git merge` 的上游同步流程，以及要求后续 AI Agent 每次定制开发后自动按统一模板追加改动日志。
+  - **平台兼容说明**：纯文档规范，macOS / Windows / Linux 均适用。
   - **上游冲突边界**：`AGENTS.md` 冲突时保留上游规则正文，仅在末尾保留「定制开发约束、桌面端构建与上游同步」引用段；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
 
 ## 上游同步流程
