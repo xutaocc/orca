@@ -30,6 +30,12 @@ function statusBadge(item: XtSessionItem): { text: string; className: string } |
       className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400'
     }
   }
+  if (item.hasBackgroundTask) {
+    return {
+      text: '后台',
+      className: 'bg-muted text-muted-foreground'
+    }
+  }
   return null
 }
 

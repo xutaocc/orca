@@ -130,12 +130,6 @@ export function rankAndGroupXtSessions(
     return 2
   }
 
-  const pinnedItems = visible
-    .filter(
-      (item) => item.status === 'waiting' || item.status === 'blocked' || item.status === 'working'
-    )
-    .sort((a, b) => pinnedRank(a.status) - pinnedRank(b.status) || b.updatedAt - a.updatedAt)
-
   const categoryRank = (item: XtSessionItem): number => {
     if (item.isBot) {
       return 0
@@ -145,6 +139,19 @@ export function rankAndGroupXtSessions(
     }
     return 2
   }
+
+  const pinnedItems = visible
+    .filter(
+      (item) => item.status === 'waiting' || item.status === 'blocked' || item.status === 'working'
+    )
+    .sort(
+      (a, b) =>
+        pinnedRank(a.status) - pinnedRank(b.status) ||
+        categoryRank(a) - categoryRank(b) ||
+        a.sortOrder - b.sortOrder ||
+        a.id.localeCompare(b.id)
+    )
+
   const sidebarOrdered = [...visible].sort(
     (a, b) => categoryRank(a) - categoryRank(b) || a.sortOrder - b.sortOrder
   )

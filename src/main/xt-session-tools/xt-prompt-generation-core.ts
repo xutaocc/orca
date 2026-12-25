@@ -149,7 +149,7 @@ function cleanGeneratedText(raw: string, mode: XtPromptGenerationRequest['mode']
     text =
       text
         .split(/\r?\n/)[0]
-        ?.replace(/^[「“"'`]+|[」”"'`。！!]+$/g, '')
+        ?.replace(/^[\u300c\u201c"'`]+|[\u300d\u201d"'`\u3002\uff01!]+$/g, '')
         .trim() ?? ''
   }
   return text

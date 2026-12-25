@@ -13,12 +13,13 @@ import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-
 import { folderWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import type { Worktree } from '../../../../../shared/worktree/types'
 import type { XtRecentSession } from '../history/xt-session-history'
-import type {
-  XtSessionGroup,
-  XtSessionItem,
-  XtSessionStatus,
-  XtSettings
-} from './xt-session-target'
+import type { XtSessionGroup, XtSessionItem, XtSettings } from './xt-session-target'
+import {
+  computeXtDurationMs,
+  isMonitoringOnlyBackgroundTask,
+  mapXtSessionStatus,
+  resolveXtCompletedAt
+} from './xt-session-status'
 import {
   formatHostLabel,
   formatShortSessionId,
@@ -105,30 +106,6 @@ function buildWorkspaceIndex(inputs: XtAggregationInputs): Map<string, Workspace
   return map
 }
 
-function mapStatus(entry: AgentStatusEntry | undefined): XtSessionStatus {
-  if (!entry) {
-    return 'idle'
-  }
-  return entry.state
-}
-
-function computeDurationMs(entry: AgentStatusEntry | undefined, now: number): number | null {
-  if (!entry) {
-    return null
-  }
-  const start = entry.turnStartedAt ?? entry.stateStartedAt
-  if (!Number.isFinite(start) || start <= 0) {
-    return null
-  }
-  if (entry.state === 'working') {
-    return Math.max(0, now - start)
-  }
-  if (entry.state === 'done' && entry.turnEndedAt && entry.turnEndedAt >= start) {
-    return entry.turnEndedAt - start
-  }
-  return null
-}
-
 export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView {
   const workspaceIndex = buildWorkspaceIndex(inputs)
   const recentMap = new Map<string, XtRecentSession>()
@@ -158,7 +135,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         wsMeta.hostId ??
         LOCAL_EXECUTION_HOST_ID) as ExecutionHostId
       const statusEntry = inputs.agentStatusByPaneKey.get(chatPaneKey(primaryTab.entityId))
-      const status = mapStatus(statusEntry)
+      const status = mapXtSessionStatus(statusEntry)
       const botKey = `bot::${workspaceId}`
       const recent =
         recentMap.get(`${workspaceId}::${primaryTab.entityId}`) ??
@@ -172,8 +149,8 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         primaryTab.createdAt ?? 0,
         recent?.visitedAt ?? 0
       )
-      const completedAt =
-        status === 'done' ? (statusEntry?.turnEndedAt ?? statusEntry?.updatedAt ?? null) : null
+      const completedAt = resolveXtCompletedAt(statusEntry, status)
+      const hasBackgroundTask = isMonitoringOnlyBackgroundTask(statusEntry)
       const item: XtSessionItem = {
         id: primaryTab.entityId,
         tabId: primaryTab.id,
@@ -189,10 +166,11 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         agentType: statusEntry?.agentType ?? primaryTab.agentSessionAgent ?? null,
         model: statusEntry?.model ?? null,
         status,
+        hasBackgroundTask,
         prompt: statusEntry?.prompt?.trim() ?? '',
         updatedAt,
         completedAt,
-        durationMs: computeDurationMs(statusEntry, inputs.now),
+        durationMs: computeXtDurationMs(statusEntry, status, inputs.now),
         lastVisitedAt: recent?.visitedAt ?? primaryTab.lastFocusedAt ?? null,
         isActive,
         rank: null,
@@ -217,7 +195,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
       const isRemote = isRemoteExecutionHost(hostId)
       const isBot = wsMeta?.isBot ?? false
       const statusEntry = inputs.agentStatusByPaneKey.get(chatPaneKey(tab.entityId))
-      const status = mapStatus(statusEntry)
+      const status = mapXtSessionStatus(statusEntry)
       const key = `${workspaceId}::${tab.entityId}`
       const recent = recentMap.get(key)
       const isActive = workspaceId === inputs.activeWorktreeId && tab.id === inputs.activeTabId
@@ -227,8 +205,8 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         tab.createdAt ?? 0,
         recent?.visitedAt ?? 0
       )
-      const completedAt =
-        status === 'done' ? (statusEntry?.turnEndedAt ?? statusEntry?.updatedAt ?? null) : null
+      const completedAt = resolveXtCompletedAt(statusEntry, status)
+      const hasBackgroundTask = isMonitoringOnlyBackgroundTask(statusEntry)
       const item: XtSessionItem = {
         id: tab.entityId,
         tabId: tab.id,
@@ -244,10 +222,11 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         agentType: statusEntry?.agentType ?? tab.agentSessionAgent ?? null,
         model: statusEntry?.model ?? null,
         status,
+        hasBackgroundTask,
         prompt: statusEntry?.prompt?.trim() ?? '',
         updatedAt,
         completedAt,
-        durationMs: computeDurationMs(statusEntry, inputs.now),
+        durationMs: computeXtDurationMs(statusEntry, status, inputs.now),
         lastVisitedAt: recent?.visitedAt ?? tab.lastFocusedAt ?? null,
         isActive,
         rank: null,
@@ -289,6 +268,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
       agentType: null,
       model: null,
       status: 'idle',
+      hasBackgroundTask: false,
       prompt: '',
       updatedAt: recent.visitedAt,
       completedAt: null,

@@ -43,6 +43,7 @@ export type XtSessionItem = {
   agentType: string | null
   model: string | null
   status: XtSessionStatus
+  hasBackgroundTask: boolean
   prompt: string
   updatedAt: number
   completedAt: number | null

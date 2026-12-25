@@ -208,4 +208,143 @@ describe('collectXtSessions', () => {
     expect(view.historyGroups[0]?.hostLabel).toBe('macpro')
     expect(view.historyGroups[0]?.items[0]?.title).toBe('pinshot 这个程序 截图工具修复')
   })
+
+  it('excludes monitoring-only background tasks from pinned running sessions and marks them done with hasBackgroundTask', () => {
+    const statusMap = new Map<string, AgentStatusEntry>([
+      [
+        chatPaneKey('sess-bg-only'),
+        makeStatus('working', 22_000, {
+          workingMode: 'monitoring',
+          turnStartedAt: 10_000,
+          mainAgent: { state: 'done', stateStartedAt: 17_000 }
+        })
+      ],
+      [
+        chatPaneKey('sess-subagent'),
+        makeStatus('working', 21_000, {
+          turnStartedAt: 12_000,
+          mainAgent: { state: 'done', stateStartedAt: 16_000 }
+        })
+      ],
+      [chatPaneKey('sess-wait'), makeStatus('waiting', 20_000)]
+    ])
+
+    const view = collectXtSessions({
+      unifiedTabsByWorktree: {
+        'wt-local': [
+          makeTab({
+            id: 't-bg',
+            entityId: 'sess-bg-only',
+            worktreeId: 'wt-local',
+            label: 'Dev Server Chat'
+          }),
+          makeTab({
+            id: 't-sub',
+            entityId: 'sess-subagent',
+            worktreeId: 'wt-local',
+            label: 'Subagent Chat'
+          }),
+          makeTab({
+            id: 't-wait',
+            entityId: 'sess-wait',
+            worktreeId: 'wt-local',
+            label: 'Waiting Chat'
+          })
+        ]
+      },
+      agentStatusByPaneKey: statusMap,
+      repos: [{ id: 'r1', path: '/local', displayName: 'LocalRepo' } as never],
+      worktreesByRepo: {
+        r1: [{ id: 'wt-local', repoId: 'r1', path: '/local', branch: 'main' } as never]
+      },
+      folderWorkspaces: [],
+      bots: [],
+      activeWorktreeId: 'wt-local',
+      activeTabId: 't-bg',
+      recentSessions: [],
+      settings: {
+        limit: 10,
+        mode: 'done',
+        includeBots: false,
+        includeRemote: true,
+        polishStyle: 'concise',
+        contextMode: 'recent_3'
+      },
+      now: 25_000
+    })
+
+    expect(view.pinnedItems.map((item) => item.id)).toEqual(['sess-wait', 'sess-subagent'])
+    expect(view.pinnedItems.every((item) => item.hasBackgroundTask === false)).toBe(true)
+
+    expect(view.activeSession?.id).toBe('sess-bg-only')
+    expect(view.activeSession?.status).toBe('done')
+    expect(view.activeSession?.hasBackgroundTask).toBe(true)
+    expect(view.activeSession?.completedAt).toBe(17_000)
+    expect(view.activeSession?.durationMs).toBe(7_000)
+
+    const historyItems = view.historyGroups.flatMap((group) => group.items)
+    expect(historyItems.map((item) => item.id)).toEqual(['sess-bg-only'])
+    expect(historyItems[0]?.hasBackgroundTask).toBe(true)
+  })
+
+  it('keeps pinned working sessions in stable sidebar order when updatedAt alternates', () => {
+    const baseInputs = {
+      unifiedTabsByWorktree: {
+        'wt-local': [
+          makeTab({
+            id: 't-a',
+            entityId: 'sess-a',
+            worktreeId: 'wt-local',
+            label: 'First Working',
+            sortOrder: 0
+          }),
+          makeTab({
+            id: 't-b',
+            entityId: 'sess-b',
+            worktreeId: 'wt-local',
+            label: 'Second Working',
+            sortOrder: 1
+          })
+        ]
+      },
+      repos: [{ id: 'r1', path: '/local', displayName: 'LocalRepo' } as never],
+      worktreesByRepo: {
+        r1: [{ id: 'wt-local', repoId: 'r1', path: '/local', branch: 'main' } as never]
+      },
+      folderWorkspaces: [],
+      bots: [],
+      activeWorktreeId: 'wt-local',
+      activeTabId: 't-a',
+      recentSessions: [],
+      settings: {
+        limit: 10,
+        mode: 'done' as const,
+        includeBots: false,
+        includeRemote: true,
+        polishStyle: 'concise' as const,
+        contextMode: 'recent_3' as const
+      },
+      now: 30_000
+    }
+
+    const view1 = collectXtSessions({
+      ...baseInputs,
+      agentStatusByPaneKey: new Map<string, AgentStatusEntry>([
+        [chatPaneKey('sess-a'), makeStatus('working', 20_000)],
+        [chatPaneKey('sess-b'), makeStatus('working', 25_000)]
+      ])
+    })
+    const view2 = collectXtSessions({
+      ...baseInputs,
+      agentStatusByPaneKey: new Map<string, AgentStatusEntry>([
+        [chatPaneKey('sess-a'), makeStatus('working', 28_000)],
+        [chatPaneKey('sess-b'), makeStatus('working', 25_000)]
+      ])
+    })
+
+    expect(view1.pinnedItems.map((item) => item.id)).toEqual(['sess-a', 'sess-b'])
+    expect(view2.pinnedItems.map((item) => item.id)).toEqual(['sess-a', 'sess-b'])
+    expect(view1.pinnedItems[0]?.isActive).toBe(true)
+    expect(view2.pinnedItems[0]?.isActive).toBe(true)
+  })
 })

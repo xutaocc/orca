@@ -51,6 +51,11 @@ export function XtActiveHeader({
             <span className="font-medium text-foreground">
               {activeSession ? statusLabel(activeSession.status) : '未选中会话'}
             </span>
+            {activeSession?.hasBackgroundTask ? (
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+                后台
+              </span>
+            ) : null}
             {activeSession ? (
               <>
                 <span>·</span>
