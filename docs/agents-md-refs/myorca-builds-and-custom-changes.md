@@ -258,6 +258,12 @@
   - **行为说明**：明确规定日常更新仅按目标分支精准拉取（`git fetch origin mac-pure-orca` / `main`），避免 `git fetch --all` 或通配 refspec 拉取远程上千个无关分支；新机器首次克隆推荐 `git clone --filter=blob:none --single-branch -b mac-pure-orca <url>`（保留完整提交图且不破坏 `merge-base`，不建议使用 `--depth=1` 浅克隆）。
   - **平台兼容说明**：纯 Git 操作规范，macOS / Windows / Linux 均适用。
   - **上游冲突边界**：`AGENTS.md` 仅触碰末尾定制段，同步上游时保留末尾定制约束段即可；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
+- `2026-12-25`（`xt-web` 跨平台快速获取 Web 配对链接脚本）：
+  - **新增独立文件**：`config/scripts/xt-web/xt-web-pairing-url.mjs`、`config/scripts/xt-web/orca重新获取链接.txt`
+  - **触碰的上游文件**：无
+  - **行为说明**：新增零外部依赖的跨平台 Node.js 脚本，自动定位当前平台桌面端 `ORCA_USER_DATA` 目录下的 `orca-runtime.json`，通过本机命名管道（Windows）或 Unix Socket（macOS/Linux）直接调用运行中 `orcad` 的 `pairing.createOffer` RPC 实时签发最新 `Web Client URL` 与 `Pairing URL`（自动复制到剪贴板，支持 `--open`、`--lan`、`--host`、`--rotate`、`--url-only`、`--json`）；当 IPC 不可用时自动回退读取 `out/xt-web-server.log` 或 `~/.myorca_web/autostart.log` 中的配对链接；同步附带使用说明 `orca重新获取链接.txt`。
+  - **平台兼容说明**：纯 Node.js 标准库实现，Windows（`named-pipe` + `clip` + `cmd start`）、macOS（`unix` + `pbcopy` + `open`）、Linux（`unix` + `wl-copy`/`xclip`/`xsel` + `xdg-open`）均兼容。
+  - **上游冲突边界**：全部位于独立目录 `config/scripts/xt-web/`，零上游冲突。
 
 ## 上游同步流程
 

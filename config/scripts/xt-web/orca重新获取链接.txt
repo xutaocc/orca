@@ -1,0 +1,25 @@
+已创建跨平台（Windows / macOS / Linux 通用、零外部依赖）的 Node.js 脚本：config/scripts/xt-web/xt-web-pairing-url.mjs，并已在本机实测通过（直接通过本机 IPC 向运行中的 orcad 实时签发最新配对链接，同时自动复制到剪贴板）。
+
+  使用方式
+
+  • 直接获取并自动复制到剪贴板（Windows / macOS 通用）：
+    node config/scripts/xt-web/xt-web-pairing-url.mjs
+
+  • 获取并直接用默认浏览器打开：
+    node config/scripts/xt-web/xt-web-pairing-url.mjs --open
+
+  • 生成局域网 IP 配对链接（或手动指定 IP，如 Tailscale 地址）：
+    node config/scripts/xt-web/xt-web-pairing-url.mjs --lan
+    node config/scripts/xt-web/xt-web-pairing-url.mjs --host 10.166.166.12
+
+  • 其他常用参数：
+      • --rotate：强制轮换新的配对票据
+      • --url-only：只输出 Web Client URL（方便脚本管道调用）
+      • --no-copy：不写入剪贴板
+      • --user-data <dir>：手动指定 ORCA_USER_DATA（默认自动识别 Windows %APPDATA%\orca、macOS ~/Library/Application Support/orca）
+
+
+  工作原理
+
+  1. 自动读取对应平台桌面端数据目录下的 orca-runtime.json，通过本机命名管道（Windows）或 Unix Socket（macOS/Linux）直接调用 orcad 的 pairing.createOffer 接口，无需重启 orcad 即可拿到最新有效的 Web Client URL 与 Pairing URL。
+  2. 若本地 IPC 暂时不可用，会自动回退读取 out/xt-web-server.log 或 ~/.myorca_web/autostart.log 中最近一次启动打印的配对链接。
