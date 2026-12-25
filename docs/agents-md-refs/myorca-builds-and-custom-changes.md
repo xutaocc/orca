@@ -41,10 +41,13 @@
    - 仅运行改动范围内的 `oxfmt`、`oxlint`、`vitest` 与类型检查（注意 Bun 缺失时用 `--compiler=native`）；
    - 涉及 Web 端或 `orcad` 服务端改动时，运行 `pnpm run build:web` / `pnpm run build:orcad` 实测；
    - 涉及双端（桌面端 + Web 端）功能时，同步检查 Preload IPC 与 Web Preload API 两套桥接是否一致。
-3. **Web 端默认 6768 端口与运行互斥（手机 App 联通 & 防数据目录冲突）**：
+3. **Web 端默认 6768 端口、桌面端数据目录复用与运行互斥（手机 App 联通 & 防数据目录冲突）**：
    - 启动正式 Web 服务（`orcad`）时**默认必须绑定 `6768` 端口**（`--port 6768`，与桌面端保持一致），确保手机 App 能够直接复用既有配对无缝联通，无需反复重新扫码。
-   - 同一用户数据目录（如 macOS 默认 `~/Library/Application Support/orca`，包含 `orcad.lock`、SQLite 会话库、PTY daemon 与配对表）同一时间**只能由桌面端或 Web 端（`orcad`）其中一个进程持有**，严禁同时启动。
-   - 切回桌面端前，先停止 Web 端（macOS `launchd` 常驻服务须执行 `/Users/xutao/.myorca_web/myorca-web.sh stop`，避免 `KeepAlive` 自动拉起）；切回 Web 端前，先完全退出桌面端再执行 `start`。
+   - **默认复用桌面端用户数据目录（保持工作区、会话与配对一致）**：
+     - **macOS**：`~/Library/Application Support/orca`
+     - **Windows**：桌面端（`Orca.exe`）默认使用 `%APPDATA%\orca`（如 `C:\Users\Administrator\AppData\Roaming\orca`），而 `orcad` 在未设置 `ORCA_USER_DATA` 时会回退到 `%USERPROFILE%\.orca`。因此在 Windows 每次启动/重启正式 Web 服务时，**必须显式设置 `$env:ORCA_USER_DATA = "$env:APPDATA\orca"`**，确保工作区与桌面端完全一致。
+   - 同一用户数据目录（包含 `orcad.lock`、SQLite 会话库、PTY daemon 与配对表）与 `6768` 端口同一时间**只能由桌面端或 Web 端（`orcad`）其中一个进程持有**，严禁同时启动。
+   - 切回桌面端前，先停止 Web 端（macOS `launchd` 常驻服务须执行 `/Users/xutao/.myorca_web/myorca-web.sh stop`，避免 `KeepAlive` 自动拉起；Windows 先停止监听 `6768` 端口的 `orcad` 进程）；切回 Web 端前，先完全退出桌面端再启动。
    - 若确需临时并行调试，必须为调试实例显式指定独立的 `ORCA_USER_DATA` 目录与非 `6768` 端口，严禁共用正式数据目录。
 4. **提交前强制动作（自动追加文档）**：在 `git commit` 之前（或同一次提交内），AI Agent **必须自动**按下方模板把本次改动追加到本文件「当前定制改动日志」末尾。
 
@@ -116,6 +119,14 @@
 - 传入 `-c.electronDist=$b` 可避免重复下载 Electron 二进制压缩包。缓存重建时，`electron-builder` 的 `beforeBuild` 钩子会复用已编译的 Rust 辅助程序（`orca-sidecar.exe`、`orca-terminal-host.exe`、`orca.exe`、`orca-administrator-restart.exe`、`orca-agent-hook.exe`）与共享的 `node-pty` / `@vscode/windows-process-tree` N-API 构建产物（总耗时约 2.2 分钟）。
 - 确认打包日志中以下校验均输出 `OK`：`verify-packaged-main-chunks`、`verify-packaged-node-pty`（ConPTY 进程树归属）、`verify-packaged-daemon-entry`、`verify-packaged-rust-terminal-host`、`generate-node-compile-cache` 与 `verify-windows-installer-archive`。
 - 输出产物位于 `dist\win-unpacked\Orca.exe`（免安装便携版）与 `dist\orca-windows-setup.exe`（NSIS 安装包）。
+- **Windows HTTP Web 服务（`orcad` + `out\web`）默认启动与桌面端数据目录复用**：
+  - 编译 Web 前端与 `orcad` 服务端：`pnpm run build:web`、`pnpm run build:orcad`。
+  - 启动前先确认无 `Orca.exe` 运行且 `6768` 端口未被占用；启动时必须显式指定 `ORCA_USER_DATA` 指向桌面端默认数据目录 `%APPDATA%\orca`（否则 `orcad` 会落到 `%USERPROFILE%\.orca` 导致工作区不一致）：
+    ```powershell
+    $env:ORCA_BACKGROUND_LAUNCH = '1'
+    $env:ORCA_USER_DATA = "$env:APPDATA\orca"
+    node out\orcad\orcad.js --bind 0.0.0.0 --port 6768 --web-client-root out\web
+    ```
 
 # 定制改动与上游同步
 
@@ -148,6 +159,12 @@
   - **行为说明**：新增统一格式化函数 `formatXtWorkspaceScopeLabel`，在分组标题（最近完成/操作/访问）、顶部当前会话卡片及置顶「待处理 / 执行中」行中，对本地工作区与本地 Bots 统一显示 `本地 · <名称>`，对远程主机显示 `远程 · <主机名> · <名称>`（无主机名时兜底 `远程 · <名称>`），避免本地与远程同名工作区混淆。
   - **平台兼容说明**：纯渲染层字符串展示，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
   - **上游冲突边界**：全部位于独立目录 `src/renderer/src/features/xt-session-tools/`，零上游冲突。
+- `2026-12-25`（`docs/agents` Windows Web/桌面端共享数据目录默认规范）：
+  - **新增独立文件**：无
+  - **触碰的上游文件**：`AGENTS.md`（仅更新末尾定制约束第 4 条）与 `docs/agents-md-refs/myorca-builds-and-custom-changes.md`（独立文档）
+  - **行为说明**：明确规定 Windows 平台启动/重启正式 Web 服务（`orcad`）时默认必须显式设置 `ORCA_USER_DATA="$env:APPDATA\orca"`（如 `C:\Users\Administrator\AppData\Roaming\orca`），以复用桌面端 `Orca.exe` 的工作区、会话与既有配对数据，避免回退到 `%USERPROFILE%\.orca`；同时明确桌面端与 Web 端在共用数据目录和 `6768` 端口时的互斥检查要求。
+  - **平台兼容说明**：Windows 存在桌面端默认 `%APPDATA%\orca` 与 `orcad` 默认 `%USERPROFILE%\.orca` 路径不一致的平台差异，通过显式规范 `ORCA_USER_DATA` 解决；macOS / Linux 约束保持不变。
+  - **上游冲突边界**：`AGENTS.md` 仅触碰末尾定制段，同步上游时保留上游正文并重放定制约束段即可；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
 
 ## 上游同步流程
 
