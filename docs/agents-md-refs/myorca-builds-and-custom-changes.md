@@ -44,7 +44,7 @@
 3. **Web 端默认 6768 端口、桌面端数据目录复用与运行互斥（手机 App 联通 & 防数据目录冲突）**：
    - 启动正式 Web 服务（`orcad`）时**默认必须绑定 `6768` 端口**（`--port 6768`，与桌面端保持一致），确保手机 App 能够直接复用既有配对无缝联通，无需反复重新扫码。
    - **默认复用桌面端用户数据目录（保持工作区、会话与配对一致）**：
-     - **macOS**：`~/Library/Application Support/orca`
+     - **macOS**：桌面端（`myOrca.app` / `Orca.app`）默认使用 `~/Library/Application Support/orca`（本机即 `/Users/xutao/Library/Application Support/orca`），而 `orcad` 在未设置 `ORCA_USER_DATA` 时会回退到 `~/.orca`（或 `$XDG_DATA_HOME/Orca`）。因此在 macOS 每次启动/重启正式 Web 服务时，**必须显式设置 `ORCA_USER_DATA="$HOME/Library/Application Support/orca"`**（常驻 `launchd` 服务已固化在 `/Users/xutao/Library/LaunchAgents/com.tangsen.myorca.web.plist` 中，日常优先使用 `/Users/xutao/.myorca_web/myorca-web.sh` 启停），确保重启后继续复用之前的工作区、会话与手机配对数据。
      - **Windows**：桌面端（`Orca.exe`）默认使用 `%APPDATA%\orca`（如 `C:\Users\Administrator\AppData\Roaming\orca`），而 `orcad` 在未设置 `ORCA_USER_DATA` 时会回退到 `%USERPROFILE%\.orca`。因此在 Windows 每次启动/重启正式 Web 服务时，**必须显式设置 `$env:ORCA_USER_DATA = "$env:APPDATA\orca"`**，确保工作区与桌面端完全一致。
    - 同一用户数据目录（包含 `orcad.lock`、SQLite 会话库、PTY daemon 与配对表）与 `6768` 端口同一时间**只能由桌面端或 Web 端（`orcad`）其中一个进程持有**，严禁同时启动。
    - 切回桌面端前，先停止 Web 端（macOS `launchd` 常驻服务须执行 `/Users/xutao/.myorca_web/myorca-web.sh stop`，避免 `KeepAlive` 自动拉起；Windows 先停止监听 `6768` 端口的 `orcad` 进程）；切回 Web 端前，先完全退出桌面端再启动。
@@ -64,6 +64,33 @@
     - **平台兼容说明**：`<macOS / Windows / Linux 均兼容；若存在绕不开的平台差异/限制，必须写明受影响平台、原因与规避方式>`
     - **上游冲突边界**：`<同步上游时的保留/重放策略>`
   ```
+
+---
+
+# HTTP-Web 快速编译与按需重启
+
+本机 macOS 常驻 HTTP-Web 服务（`6768` 端口）通过 `/Users/xutao/.myorca_web/myorca-web.sh` 统一封装了极速增量构建与 `launchd` 服务管理（脚本内部已自动配置 Node 24 `PATH`、`ORCA_BACKGROUND_LAUNCH=1` 与兼容 `SDKROOT`，`launchd` plist 已固化 `ORCA_USER_DATA=/Users/xutao/Library/Application Support/orca`）。
+
+## 命令速查与适用场景
+
+| 命令                                       | 典型耗时 | 是否重启 `6768`    | 用途与适用场景                                                                                                                                |
+| ------------------------------------------ | -------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `myorca-web.sh build-web`                  | ~8s      | **否（绝不重启）** | **仅改 Web 前端**（`src/renderer/`）。跳过 `build:packages` 直接构建 `out/web` 并校验；完成后刷新浏览器即生效，完全不中断正在执行的本地会话。 |
+| `myorca-web.sh build-web --with-packages`  | ~9s      | **否（绝不重启）** | 改了 `packages/` 且只更新 Web 前端时使用。                                                                                                    |
+| `myorca-web.sh build-orcad`                | ~11s     | **否**             | **仅改后端/RPC**（`src/main/`、`src/shared/`），先编译 `out/orcad` 验证通过但不立刻打断当前正在跑的本地会话。                                 |
+| `myorca-web.sh build-orcad --restart`      | ~12s     | **是**             | 仅改后端/RPC，且确认可以立即生效时，编译成功后自动重启 `6768`。                                                                               |
+| `myorca-web.sh build-all`                  | ~12s     | **否**             | **前后端同时改动**。`build:packages` 只跑一次，随后 `out/web` 与 `out/orcad` 并行构建；默认不重启。                                           |
+| `myorca-web.sh build-all --restart`        | ~13s     | **是**             | 前后端同时改动，且确认两者构建成功后立即重启 `6768`。若任一侧构建失败，不会触发重启。                                                         |
+| `myorca-web.sh dev-web`                    | <1s HMR  | **否**             | **高频 UI 样式/交互调试**。启动 Vite 开发服务器（`127.0.0.1:5173`）并自动拼出带当前 `#pairing=` 的访问链接，直连运行中的 `6768` 后端。        |
+| `myorca-web.sh start` / `stop` / `restart` | ~2s      | 按命令             | 启停/重启 macOS `launchd` 常驻 Web 服务（`com.tangsen.myorca.web`）。停止服务**必须**用 `stop`，不可直接 `kill`。                             |
+| `myorca-web.sh status` / `url` / `logs`    | <1s      | 否                 | 查看进程与 `6768` 监听状态、获取当前 Web 配对 URL、查看最近 30 行标准输出/错误日志。                                                          |
+
+## AI Agent 按需重启决策规则
+
+1. **绝不无故重启 `6768`**：重启 `orcad` 会中断本机 `6768` 上**正在执行的原生 Chat 对话轮次**（需用户或 Agent 事后补发提示词继续）；不过 PTY daemon 里的终端进程与远程主机上的会话不会中断。
+2. **仅前端改动禁止重启**：只修改了 `src/renderer/` 时，只需执行 `/Users/xutao/.myorca_web/myorca-web.sh build-web`，然后提示用户刷新浏览器即可。
+3. **后端改动按需重启**：修改了 `src/main/`、`src/shared/` 或 RPC 契约时，才需要构建 `orcad` 并重启 `6768`；若用户当前可能有正在执行的本地任务或未要求立即重启，优先先跑不带 `--restart` 的 `build-orcad` / `build-all` 验证构建，再按需执行 `restart`（或在明确交付生效时使用 `--restart`）。
+4. **跨平台说明**：`/Users/xutao/.myorca_web/myorca-web.sh` 与 `launchd` 仅适用于本机 macOS；在 Windows / Linux 上请使用仓库自带跨平台构建脚本（`pnpm run build:web`、`pnpm run build:orcad`、`pnpm run dev:web`）并配合对应平台的进程/服务管理器按相同原则决定是否重启。
 
 ---
 
@@ -102,6 +129,14 @@
   确认输出 `Identifier=com.tangsen.myorca` 与 `Signature=adhoc`；生成的 `myOrca.app` 需在 macOS「系统设置 → 隐私与安全性」中与上游 `Orca.app` 分别授予辅助功能（Accessibility）和自动化（Automation）权限。
 - 交付前必须验证最终产物：用 `file path/to/myOrca.app/Contents/MacOS/myOrca` 检查主二进制架构（`arm64`），对 DMG 执行 `hdiutil verify`，对 ZIP 执行 `unzip -tq`，并确认打包日志中 `verify-packaged-daemon-entry`、`macos-terminal-host`、`verify-packaged-rust-terminal-host`、`generate-node-compile-cache` 均输出 `OK`。若 `verify-packaged-rust-terminal-host` 失败，切勿分发该应用。
 - 启动新打包的 `myOrca.app` 前，若 `6768` 的常驻 Web 服务正在运行，须先执行 `/Users/xutao/.myorca_web/myorca-web.sh stop` 释放默认数据目录锁。
+- **macOS HTTP Web 服务（`orcad` + `out/web`）默认启动与桌面端数据目录复用**：
+  - 优先使用已配置好的 `launchd` 常驻服务（`/Users/xutao/Library/LaunchAgents/com.tangsen.myorca.web.plist`，已固化 `ORCA_USER_DATA=/Users/xutao/Library/Application Support/orca` 与 `--port 6768`）配合 `/Users/xutao/.myorca_web/myorca-web.sh start|stop|restart`。
+  - 若需在终端手工直启 `orcad`，必须先完全退出 `myOrca.app` / `Orca.app` 并执行 `myorca-web.sh stop`，再显式指定 `ORCA_USER_DATA` 指向桌面端默认数据目录 `~/Library/Application Support/orca`（否则 `orcad` 会回退到 `~/.orca` 导致工作区与既有配对不一致）：
+    ```bash
+    ORCA_BACKGROUND_LAUNCH=1 \
+    ORCA_USER_DATA="$HOME/Library/Application Support/orca" \
+    node out/orcad/orcad-server.js --bind 0.0.0.0 --port 6768 --allow-public --web-client-root out/web
+    ```
 
 # Windows x64 桌面端构建
 
@@ -165,6 +200,12 @@
   - **行为说明**：明确规定 Windows 平台启动/重启正式 Web 服务（`orcad`）时默认必须显式设置 `ORCA_USER_DATA="$env:APPDATA\orca"`（如 `C:\Users\Administrator\AppData\Roaming\orca`），以复用桌面端 `Orca.exe` 的工作区、会话与既有配对数据，避免回退到 `%USERPROFILE%\.orca`；同时明确桌面端与 Web 端在共用数据目录和 `6768` 端口时的互斥检查要求。
   - **平台兼容说明**：Windows 存在桌面端默认 `%APPDATA%\orca` 与 `orcad` 默认 `%USERPROFILE%\.orca` 路径不一致的平台差异，通过显式规范 `ORCA_USER_DATA` 解决；macOS / Linux 约束保持不变。
   - **上游冲突边界**：`AGENTS.md` 仅触碰末尾定制段，同步上游时保留上游正文并重放定制约束段即可；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零冲突。
+- `2026-12-25`（`docs/agents` macOS 共享数据目录默认规范 + HTTP-Web 极速构建与按需重启约束）：
+  - **新增独立文件**：无（仓库外 macOS 本机运维脚本 `/Users/xutao/.myorca_web/myorca-web.sh` 扩展子命令）
+  - **触碰的上游文件**：`AGENTS.md`（更新末尾定制约束第 4 条并新增第 5 条 HTTP-Web 快速编译与按需重启规则）
+  - **行为说明**：明确规定 macOS 平台启动/重启正式 Web 服务（`orcad`）时必须显式设置 `ORCA_USER_DATA="$HOME/Library/Application Support/orca"`（本机为 `/Users/xutao/Library/Application Support/orca`，常驻服务已固化在 `/Users/xutao/Library/LaunchAgents/com.tangsen.myorca.web.plist`），以复用桌面端（`myOrca.app` / `Orca.app`）的工作区、会话与既有配对数据，避免回退到 `~/.orca`；同时封装 `myorca-web.sh` 的 `build-web` / `build-orcad` / `build-all` / `dev-web` 极速构建命令并在文档中明确 AI Agent 按需重启决策规则。
+  - **平台兼容说明**：macOS 与 Windows 均存在桌面端默认数据目录（`~/Library/Application Support/orca` / `%APPDATA%\orca`）与 `orcad` 默认 `~/.orca` 不一致的平台差异，通过显式规范 `ORCA_USER_DATA` 解决；`/Users/xutao/.myorca_web/myorca-web.sh` 与 `launchd` 仅适用于 macOS，Windows / Linux 请使用仓库内置跨平台命令（`pnpm run build:web`、`pnpm run build:orcad`、`pnpm run dev:web`）并配合系统进程管理器遵循相同的按需重启原则。
+  - **上游冲突边界**：`AGENTS.md` 同步上游时仅需保留末尾「定制开发约束、桌面端构建与上游同步」段落；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零上游冲突。
 
 ## 上游同步流程
 
