@@ -12,10 +12,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$buildEnv = 'C:\orca-build-seanettle\env.ps1'
-if (Test-Path $buildEnv) {
-  $b = 'C:\orca-build-seanettle'
-  . $buildEnv
+$winEnvScript = Join-Path $PSScriptRoot 'xt-win-build-env.ps1'
+if (Test-Path $winEnvScript) {
+  . $winEnvScript -Quiet
 }
 
 $env:ORCA_BACKGROUND_LAUNCH = '1'

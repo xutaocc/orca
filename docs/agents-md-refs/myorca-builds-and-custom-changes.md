@@ -142,9 +142,27 @@
 
 以下记录来自已验证通过的 Windows 11 x64 桌面端构建与 NSIS 安装包打包流程。
 
-- 在 PowerShell 中执行构建命令前，先 dot-source 复用 `C:\orca-build-seanettle` 中的隔离构建工具链与缓存：
-  `$b = 'C:\orca-build-seanettle'; . "$b\env.ps1"`
-- 该环境已内置 Node 24（`node-v24.24.0-win-x64`）、带共享 store/cache 的 `pnpm`（`PNPM_CONFIG_STORE_DIR`、`PNPM_CONFIG_CACHE_DIR`）、Rust（`CARGO_HOME`、`RUSTUP_HOME`、`CARGO_BUILD_JOBS=4`）、VS Build Tools（`VS`）、Python（`npm_config_python`）、`ORCA_BACKGROUND_LAUNCH=1`，以及本地 Electron / `electron-builder` 缓存（`ELECTRON_CACHE`、`ELECTRON_BUILDER_CACHE`）。
+- 在 PowerShell 中执行任何构建命令前，推荐直接 dot-source 仓库内置的 Windows 编译环境加载脚本（会自动复用 `C:\orca-build-seanettle\env.ps1`，并在其他机器路径不同时自动探测本机路径并提示缺项）：
+  ```powershell
+  . .\config\scripts\xt-web\xt-win-build-env.ps1
+  ```
+  或直接加载本机缓存根目录脚本：`$b = 'C:\orca-build-seanettle'; . "$b\env.ps1"`。
+- **本机 Windows 11 x64 编译依赖路径与环境变量清单**（拉取代码后直接复用，避免重复下载/编译）：
+  | 工具 / 依赖             | 本机实际路径                                                                      | 对应环境变量                                                           | 版本 / 用途备注                                                                                                            |
+  | ----------------------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+  | 隔离构建缓存根目录      | `C:\orca-build-seanettle`                                                         | `ORCA_BUILD_CACHE_DIR`                                                 | 内置 `env.ps1` 及全部共享缓存，跨工作区/分支复用                                                                           |
+  | Node.js 24              | `C:\orca-build-seanettle\node-v24.24.0-win-x64\node.exe`                          | `PATH`（置于最前）                                                     | `v24.24.0`；覆盖系统默认 Node 22，仓库构建强依赖 Node 24                                                                   |
+  | pnpm 与共享存储         | `C:\orca-build-seanettle\pnpm.cmd`、`store`、`cache`、`pnpm-home`                 | `PNPM_HOME`、`PNPM_CONFIG_STORE_DIR`、`PNPM_CONFIG_CACHE_DIR`          | `12.18.0`；复用硬链接 store 与下载缓存                                                                                     |
+  | MSVC / VS Build Tools   | `C:\orca-build-seanettle\VS`（`MSBuild\Current\Bin\MSBuild.exe`）                 | 由 `node-gyp` / MSBuild 自动发现                                       | VS2022 `17.14`；编译 `node-pty`、`@parcel/watcher`、`windows-security`、`windows-registry` 等 C/C++ N-API 插件及 Rust 链接 |
+  | Rust / Cargo / Rustup   | `C:\orca-build-seanettle\cargo\bin`、`C:\orca-build-seanettle\rustup`             | `CARGO_HOME`、`RUSTUP_HOME`、`CARGO_BUILD_JOBS=4`                      | `rustc 1.100.1` / `cargo 1.100.1`；编译 `orca-terminal-host`、`orca-sidecar`、`windows-cli-launcher`、`windows-agent-hook` |
+  | Python（`node-gyp`）    | `C:\ServBay\packages\python\current\python.exe`                                   | `npm_config_python`                                                    | `Python 3.13.17`；`node-gyp` 生成 MSVC 工程文件必需                                                                        |
+  | Bun                     | `C:\ServBay\bin\bun.cmd`                                                          | `PATH`                                                                 | `1.4.5`；增量类型检查（`pnpm tc:*`）与脚本校验                                                                             |
+  | Electron & Builder 缓存 | `C:\orca-build-seanettle\electron`、`C:\orca-build-seanettle\builder`             | `ELECTRON_CACHE`、`ELECTRON_BUILDER_CACHE`、`ELECTRON_GET_USE_PROXY=1` | 缓存 `electron-v45.6.1-win32-x64.zip` 与 NSIS 打包工具                                                                     |
+  | Git 与 SSH 代理辅助     | `C:\Program Files\Git\cmd\git.exe`、`C:\Program Files\Git\ucrt64\bin\connect.exe` | `PATH`、`GIT_SSH_COMMAND`                                              | 配合本地 Clash Verge（`127.0.0.1:7897`）加速 GitHub SSH 拉取/推送                                                          |
+  | 桌面端共享数据目录      | `%APPDATA%\orca`（本机 `C:\Users\Administrator\AppData\Roaming\orca`）            | `ORCA_USER_DATA`                                                       | Web 端 `orcad` 默认复用此目录以保持与桌面端工作区/配对一致                                                                 |
+- **跨平台编译环境缺失处理与回写规则（强制）**：
+  - 在其他机器或平台（macOS / Linux / 新 Windows）上若未找到上述路径，AI Agent 必须主动探测本机已安装工具链路径并补充到环境加载逻辑中；若确实缺失，应安装/下载到可持久复用的固定目录（严禁只装在临时目录导致下次无法复用）。
+  - 每次在任一平台新发现、新安装或新增编译环境/路径，**必须同步追加记录到 `AGENTS.md` 与本文件对应平台章节中并提交**。
 - 打包前先关闭任何从 `dist\win-unpacked\` 启动的 `Orca.exe`（`Get-Process -Name Orca -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '*\dist\*' }`），避免 Windows 文件锁导致 `electron-builder` 无法覆写 `dist\win-unpacked`。
 - 已验证的构建与打包顺序：
   1. 构建桌面端资源（含类型检查）：`pnpm run build:desktop`（若针对性检查已通过，增量重建 JS/renderer/main 可用 `pnpm run build:desktop:assets`，约 2 分钟）。
@@ -228,6 +246,12 @@
   - **行为说明**：新增独立隔离的 HTTP Web 快速并发编译与服务管理脚本，支持 `all` / `web` / `server` / `restart` / `stop` / `status` 模式与 `--fast`（关闭 React Compiler 加速前端编译）/ `--full`（全量原生与冒烟构建）。`all` 模式下并发执行 `build:web` 与 `buildOrcadNodeJavaScript`（增量输出到临时目录并自动刷新 `out/orcad/.version` 哈希以通过 preflight 校验），完成后自动检测桌面端互斥、停旧 6768 监听进程、复用桌面端 `ORCA_USER_DATA` 后台拉起 `orcad` 并验证 `http://127.0.0.1:6768/` 返回 `200 OK`。
   - **平台兼容说明**：核心脚本为跨平台 Node.js（`win32` / `darwin` / `linux` 均做进程查询、停止与默认 `ORCA_USER_DATA` 路径分支）；`xt-web.ps1` 为 Windows 快捷封装（自动加载 `C:\orca-build-seanettle\env.ps1`）。macOS 若使用 `launchd` 常驻服务管理 6768 端口，仍建议配合 `/Users/xutao/.myorca_web/myorca-web.sh` 启停。
   - **上游冲突边界**：全部脚本独立位于 `config/scripts/xt-web/`，零上游冲突；`AGENTS.md` 仅触碰末尾定制段。
+- `2026-12-25`（`docs/agents` + `xt-win-build-env` Windows 编译依赖路径固化与跨平台环境回写规则）：
+  - **新增独立文件**：`config/scripts/xt-web/xt-win-build-env.ps1`
+  - **触碰的上游文件**：`AGENTS.md`（在末尾定制约束新增第 6 条「编译依赖路径复用与跨平台环境沉淀」）
+  - **行为说明**：在 `AGENTS.md` 与 `docs/agents-md-refs/myorca-builds-and-custom-changes.md` 中完整记录当前 Windows 编译工具链与依赖路径清单（`C:\orca-build-seanettle` 下的 Node 24、pnpm/store/cache、VS 2022 Build Tools/MSBuild、Rust/Cargo/Rustup、Electron/Builder 缓存，以及 ServBay Python/Bun、Git `connect.exe` 代理与 `%APPDATA%\orca` 数据目录），新增可复用的 `xt-win-build-env.ps1` 供拉取代码后直接加载并在其他机器缺项时自动探测回退；同时规定任意平台新发现或新增编译环境时必须主动回写至 `AGENTS.md` 与构建文档；顺便在 `xt-web-process.mjs` 中排除 `orcad` 拉起的 `browser-sidecar-profile` `Orca.exe` 子进程，避免桌面端互斥检测误报。
+  - **平台兼容说明**：`xt-win-build-env.ps1` 面向 Windows PowerShell 环境加载与路径探测；macOS / Linux 遵循相同「缺失自愈 + 持久化回写 `AGENTS.md`」约束。
+  - **上游冲突边界**：新增脚本位于独立目录 `config/scripts/xt-web/`，零上游冲突；`AGENTS.md` 仅触碰末尾定制段。
 
 ## 上游同步流程
 

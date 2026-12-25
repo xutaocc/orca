@@ -24,8 +24,11 @@ export function resolveDefaultUserDataDir() {
 
 export function findDesktopProcesses() {
   if (process.platform === 'win32') {
-    const cmd =
-      "Get-Process -Name 'Orca','myOrca' -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id"
+    const cmd = [
+      "Get-CimInstance Win32_Process -Filter \"Name = 'Orca.exe' OR Name = 'myOrca.exe'\" -ErrorAction SilentlyContinue",
+      "| Where-Object { $_.CommandLine -notmatch '--serve|browser-sidecar-profile|daemon-entry\\.js' }",
+      '| Select-Object -ExpandProperty ProcessId'
+    ].join(' ')
     const res = spawnSync('powershell.exe', ['-NoProfile', '-Command', cmd], {
       encoding: 'utf8',
       windowsHide: true
