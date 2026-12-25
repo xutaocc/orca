@@ -154,9 +154,25 @@
 - 传入 `-c.electronDist=$b` 可避免重复下载 Electron 二进制压缩包。缓存重建时，`electron-builder` 的 `beforeBuild` 钩子会复用已编译的 Rust 辅助程序（`orca-sidecar.exe`、`orca-terminal-host.exe`、`orca.exe`、`orca-administrator-restart.exe`、`orca-agent-hook.exe`）与共享的 `node-pty` / `@vscode/windows-process-tree` N-API 构建产物（总耗时约 2.2 分钟）。
 - 确认打包日志中以下校验均输出 `OK`：`verify-packaged-main-chunks`、`verify-packaged-node-pty`（ConPTY 进程树归属）、`verify-packaged-daemon-entry`、`verify-packaged-rust-terminal-host`、`generate-node-compile-cache` 与 `verify-windows-installer-archive`。
 - 输出产物位于 `dist\win-unpacked\Orca.exe`（免安装便携版）与 `dist\orca-windows-setup.exe`（NSIS 安装包）。
-- **Windows HTTP Web 服务（`orcad` + `out\web`）默认启动与桌面端数据目录复用**：
-  - 编译 Web 前端与 `orcad` 服务端：`pnpm run build:web`、`pnpm run build:orcad`。
-  - 启动前先确认无 `Orca.exe` 运行且 `6768` 端口未被占用；启动时必须显式指定 `ORCA_USER_DATA` 指向桌面端默认数据目录 `%APPDATA%\orca`（否则 `orcad` 会落到 `%USERPROFILE%\.orca` 导致工作区不一致）：
+- **Windows HTTP Web 服务（`orcad` + `out\web`）默认启动与快速并发重编**：
+  - 日常开发默认**仅编译 HTTP Web 端**（不编译桌面端；桌面端按需构建），直接使用独立快捷脚本 `config\scripts\xt-web\xt-web.ps1`（自动加载 `C:\orca-build-seanettle\env.ps1` Node 24、注入 `ORCA_USER_DATA="$env:APPDATA\orca"`、检测桌面端互斥、并发编译 Web 前端与 `orcad` 增量 JS 并热重启 6768 服务）：
+    ```powershell
+    # 1. 默认双端并发重编 + 重启 6768（Web 完整构建 + orcad JS 增量更新）
+    .\config\scripts\xt-web\xt-web.ps1
+
+    # 2. 快速调试模式（关闭 React Compiler + 并发重编 + 重启 6768）
+    .\config\scripts\xt-web\xt-web.ps1 -Fast
+
+    # 3. 只改前端 UI（仅编译 out\web，不重启 6768 服务）
+    .\config\scripts\xt-web\xt-web.ps1 -Mode web
+
+    # 4. 只改服务端 JS（原地增量更新 orcad JS + 重启 6768）
+    .\config\scripts\xt-web\xt-web.ps1 -Mode server
+
+    # 5. 全量重编（首次构建、改动原生依赖或发版前全量冒烟验证）
+    .\config\scripts\xt-web\xt-web.ps1 -Full
+    ```
+  - 如需手动启动（不经快捷脚本），启动前先确认无 `Orca.exe` 运行且 `6768` 端口未被占用，并显式指定 `ORCA_USER_DATA`：
     ```powershell
     $env:ORCA_BACKGROUND_LAUNCH = '1'
     $env:ORCA_USER_DATA = "$env:APPDATA\orca"
@@ -206,6 +222,12 @@
   - **行为说明**：明确规定 macOS 平台启动/重启正式 Web 服务（`orcad`）时必须显式设置 `ORCA_USER_DATA="$HOME/Library/Application Support/orca"`（本机为 `/Users/xutao/Library/Application Support/orca`，常驻服务已固化在 `/Users/xutao/Library/LaunchAgents/com.tangsen.myorca.web.plist`），以复用桌面端（`myOrca.app` / `Orca.app`）的工作区、会话与既有配对数据，避免回退到 `~/.orca`；同时封装 `myorca-web.sh` 的 `build-web` / `build-orcad` / `build-all` / `dev-web` 极速构建命令并在文档中明确 AI Agent 按需重启决策规则。
   - **平台兼容说明**：macOS 与 Windows 均存在桌面端默认数据目录（`~/Library/Application Support/orca` / `%APPDATA%\orca`）与 `orcad` 默认 `~/.orca` 不一致的平台差异，通过显式规范 `ORCA_USER_DATA` 解决；`/Users/xutao/.myorca_web/myorca-web.sh` 与 `launchd` 仅适用于 macOS，Windows / Linux 请使用仓库内置跨平台命令（`pnpm run build:web`、`pnpm run build:orcad`、`pnpm run dev:web`）并配合系统进程管理器遵循相同的按需重启原则。
   - **上游冲突边界**：`AGENTS.md` 同步上游时仅需保留末尾「定制开发约束、桌面端构建与上游同步」段落；`docs/agents-md-refs/myorca-builds-and-custom-changes.md` 为独立文件，零上游冲突。
+- `2026-12-25`（`xt-web` 跨平台 HTTP Web 快速并发编译与 6768 重启脚本）：
+  - **新增独立文件**：`config/scripts/xt-web/xt-web-build-and-serve.mjs`、`config/scripts/xt-web/xt-web-process.mjs`、`config/scripts/xt-web/xt-web.ps1`
+  - **触碰的上游文件**：`AGENTS.md`（仅在末尾定制约束第 5 条补充 Windows / 跨平台快捷脚本入口与默认仅编译 HTTP Web 端约定）
+  - **行为说明**：新增独立隔离的 HTTP Web 快速并发编译与服务管理脚本，支持 `all` / `web` / `server` / `restart` / `stop` / `status` 模式与 `--fast`（关闭 React Compiler 加速前端编译）/ `--full`（全量原生与冒烟构建）。`all` 模式下并发执行 `build:web` 与 `buildOrcadNodeJavaScript`（增量输出到临时目录并自动刷新 `out/orcad/.version` 哈希以通过 preflight 校验），完成后自动检测桌面端互斥、停旧 6768 监听进程、复用桌面端 `ORCA_USER_DATA` 后台拉起 `orcad` 并验证 `http://127.0.0.1:6768/` 返回 `200 OK`。
+  - **平台兼容说明**：核心脚本为跨平台 Node.js（`win32` / `darwin` / `linux` 均做进程查询、停止与默认 `ORCA_USER_DATA` 路径分支）；`xt-web.ps1` 为 Windows 快捷封装（自动加载 `C:\orca-build-seanettle\env.ps1`）。macOS 若使用 `launchd` 常驻服务管理 6768 端口，仍建议配合 `/Users/xutao/.myorca_web/myorca-web.sh` 启停。
+  - **上游冲突边界**：全部脚本独立位于 `config/scripts/xt-web/`，零上游冲突；`AGENTS.md` 仅触碰末尾定制段。
 
 ## 上游同步流程
 
