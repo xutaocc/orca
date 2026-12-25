@@ -23,6 +23,7 @@ import {
 } from './runtime-pairing-link-state'
 import { useRuntimePairingLinkExpiry } from './use-runtime-pairing-link-expiry'
 import { useRuntimePairingUrlCopy } from './use-runtime-pairing-url-copy'
+import { useReissueRuntimeGrant } from './use-reissue-runtime-grant'
 import { appStoreActions } from '@/store/actions'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 
@@ -69,6 +70,11 @@ export function RuntimePairingUrlGenerator({
   const networkInterfaceLoadIdRef = useRef(0)
   const mountedRef = useMountedRef()
   const { copiedTarget, copyGeneratedUrl, setContainerNode } = useRuntimePairingUrlCopy(mountedRef)
+  const { copyingGrantKey, reissueAndCopyGrant } = useReissueRuntimeGrant({
+    selectedAddress,
+    mountedRef,
+    loadRuntimeAccessGrants
+  })
   const updateSettings = appStoreActions.updateSettings
   const chosenInterface = useAppStoreKey('settings', (settings) =>
     readRuntimePairingInterface(settings?.runtimePairingInterface)
@@ -384,6 +390,8 @@ export function RuntimePairingUrlGenerator({
           currentGrantId={runtimePairingDeviceId}
           isLoading={false}
           revokingGrantId={revokingGrantId}
+          copyingGrantKey={copyingGrantKey}
+          onCopyLink={(grant, kind) => void reissueAndCopyGrant(grant, kind)}
           onRevoke={(grant) => void revokeRuntimeAccess(grant)}
         />
       ) : null}

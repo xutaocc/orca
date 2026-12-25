@@ -37,6 +37,7 @@ import {
   repairWindowsMobileFirewall,
   type WindowsMobileFirewallEnvironment
 } from '../runtime/rpc/server/pairing/network/windows-mobile-firewall'
+import { reissueRuntimeAccessLinkForServer } from '../xt-web-admin/xt-web-admin-sharing'
 
 function toRuntimeAccessGrant(
   device: DeviceEntry,
@@ -47,6 +48,8 @@ function toRuntimeAccessGrant(
     name: device.name,
     createdAt: device.pairedAt,
     lastSeenAt: device.lastSeenAt > 0 ? device.lastSeenAt : null,
+    expiresAt: device.offerExpiresAt ?? null,
+    ...(device.pairingReach ? { reach: device.pairingReach } : {}),
     usesLegacyEncryption: usesLegacyE2EE(device),
     ...(usesOlderPairingMethod(device, devices) ? { olderPairingMethod: true as const } : {})
   }
@@ -237,6 +240,12 @@ export function registerMobileHandlers(
     }
     return { revoked }
   })
+
+  ipc.handle(
+    'mobile:reissueRuntimeAccessLink',
+    async (_event, args: { deviceId: string; address?: string }) =>
+      await reissueRuntimeAccessLinkForServer(rpcServer, args)
+  )
 
   ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {
     const port = getWebSocketPort(rpcServer.getWebSocketEndpoint())

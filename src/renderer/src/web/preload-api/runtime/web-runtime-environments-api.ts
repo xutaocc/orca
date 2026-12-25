@@ -1,49 +1,88 @@
-import { createWebRuntimeEnvironmentSubscriber } from './web-runtime-subscription'
-import { pairedRuntimeConnectionFromOffer } from '../../../../../shared/remote-runtime/pairing/paired-runtime-connection'
-import {
-  createWebRuntimeSubscriptionApiControl,
-  type WebRuntimeSubscriptionRegistration
-} from './web-runtime-crew-subscription'
-const pendingSubscriptions = new Map<string, WebRuntimeSubscriptionRegistration>()
 import type { PreloadApi } from '../../../../../preload/api-types'
-import { parseHostAccessLink } from '../../../../../shared/remote-runtime/pairing/remote-pairing-address'
-import { verifyRemotePairingRuntimeStatus } from '../../../../../shared/remote-runtime/pairing/remote-pairing-verification'
-import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import {
+  XT_WEB_ADMIN_ENVIRONMENTS_LIST_RPC,
+  XT_WEB_ADMIN_ENVIRONMENTS_REMOVE_RPC,
+  XT_WEB_ADMIN_ENVIRONMENTS_REPAIR_RPC,
+  XT_WEB_ADMIN_ENVIRONMENTS_UPSERT_RPC,
+  type XtWebAdminListEnvironmentsResult,
+  type XtWebAdminRemoveEnvironmentResult,
+  type XtWebAdminRepairEnvironmentResult,
+  type XtWebAdminUpsertEnvironmentResult
+} from '../../../../../shared/xt-web-admin/xt-web-admin-types'
+import { translate } from '@/i18n/i18n'
 import { parseWebPairingInput } from '../../pairing/web-pairing'
-import { WebRuntimeClient } from '../../runtime/client/web-runtime-client'
-import { isWebRuntimeUnauthorizedError } from '../../runtime/client/web-runtime-client-error'
+import { knownEnvironmentToStoredWeb } from '../../pairing/web-remote-environment-codec'
 import {
   createStoredWebRuntimeEnvironment,
   redactStoredWebRuntimeEnvironment,
-  saveStoredWebRuntimeEnvironment
+  saveStoredWebRuntimeEnvironment,
+  type StoredWebRuntimeEnvironment
 } from '../../pairing/web-runtime-environment'
-import { translate } from '@/i18n/i18n'
-import { translateHostAccessLinkError } from '@/lib/remote-pairing/remote-pairing-copy'
 import {
   callEnvironmentEnvelope,
+  callRuntimeResult,
   callWebRuntimeEnvironment,
   getWebRuntimeStatus
 } from '../../runtime/client/web-runtime-calls'
 import {
   closeActiveRuntimeClients,
-  subscribeWebRuntimeStatus,
-  readWebRuntimeStatusSnapshots,
+  closeClientForEnvironment,
   disconnectActiveRuntimeEnvironment,
   getClientForEnvironment,
+  isPrimaryWebEnvironmentId,
+  listRemoteWebEnvironments,
   manuallyDisconnectedEnvironmentIds,
+  readWebRuntimeStatusSnapshots,
   removeActiveRuntimeEnvironment,
+  removeRemoteWebEnvironment,
   requireActiveEnvironmentOrNull,
   resolveEnvironment,
+  subscribeWebRuntimeStatus,
+  syncRemoteWebEnvironments,
+  upsertRemoteWebEnvironment,
   webRuntimeState
 } from '../../runtime/client/web-runtime-session'
+import {
+  createWebRuntimeSubscriptionApiControl,
+  type WebRuntimeSubscriptionRegistration
+} from './web-runtime-crew-subscription'
+import { createWebRuntimeEnvironmentSubscriber } from './web-runtime-subscription'
+import { verifyWebPairingAccessLink } from './web-pairing-verify'
+
+const pendingSubscriptions = new Map<string, WebRuntimeSubscriptionRegistration>()
+
+async function syncRemotesFromPrimary(): Promise<StoredWebRuntimeEnvironment[]> {
+  try {
+    const response = await callRuntimeResult<XtWebAdminListEnvironmentsResult>(
+      XT_WEB_ADMIN_ENVIRONMENTS_LIST_RPC,
+      undefined,
+      10_000
+    )
+    const converted = response.environments
+      .map(knownEnvironmentToStoredWeb)
+      .filter((entry): entry is StoredWebRuntimeEnvironment => entry !== null)
+    syncRemoteWebEnvironments(converted)
+  } catch {
+    // Keep cached remotes if the host does not support xtWebAdmin or is temporarily unreachable.
+  }
+  return listRemoteWebEnvironments()
+}
+
 export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'] {
   return {
     onStatusChanged: subscribeWebRuntimeStatus,
     getStatusSnapshots: async () => readWebRuntimeStatusSnapshots(),
     list: async () => {
-      const environment = requireActiveEnvironmentOrNull()
-      return environment ? [redactStoredWebRuntimeEnvironment(environment)] : []
+      const primary = requireActiveEnvironmentOrNull()
+      if (!primary) {
+        return []
+      }
+      const remotes = await syncRemotesFromPrimary()
+      return [
+        redactStoredWebRuntimeEnvironment(primary),
+        ...remotes.map(redactStoredWebRuntimeEnvironment)
+      ]
     },
     addFromPairingCode: async ({ name, pairingCode }) => {
       const offer = parseWebPairingInput(pairingCode)
@@ -62,87 +101,66 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
       return { environment: redactStoredWebRuntimeEnvironment(webRuntimeState.activeEnvironment) }
     },
     verifyAndAddFromPairingCode: async ({ name, pairingCode, allowLoopback }) => {
-      const parsed = parseHostAccessLink(pairingCode)
-      if (!parsed.ok) {
-        return {
-          ok: false,
-          kind: 'access-link-invalid',
-          message: translateHostAccessLinkError(parsed.kind)
-        }
+      const verified = await verifyWebPairingAccessLink(pairingCode, allowLoopback)
+      if (!verified.ok) {
+        return verified
       }
-      if (parsed.value.endpointKind === 'loopback' && !allowLoopback) {
-        return {
-          ok: false,
-          kind: 'host-unreachable',
-          message: translate(
-            'auto.web.webPreloadApi.loopbackPairingBlocked',
-            'This access link points back to this device.'
+      const { offer, usesSshTunnel, runtimeStatus } = verified
+      const primary = requireActiveEnvironmentOrNull()
+      if (primary) {
+        try {
+          const outcome = await callRuntimeResult<XtWebAdminUpsertEnvironmentResult>(
+            XT_WEB_ADMIN_ENVIRONMENTS_UPSERT_RPC,
+            {
+              name,
+              pairingCode,
+              ...(usesSshTunnel ? { connectionDependency: 'ssh-tunnel' as const } : {}),
+              ...(runtimeStatus.platform ? { hostPlatform: runtimeStatus.platform } : {}),
+              ...(runtimeStatus.runtimeId ? { runtimeId: runtimeStatus.runtimeId } : {})
+            },
+            15_000
           )
+          const stored = knownEnvironmentToStoredWeb(outcome.environment)
+          if (!stored) {
+            throw new Error('No WebSocket endpoint returned by host.')
+          }
+          manuallyDisconnectedEnvironmentIds.delete(stored.id)
+          upsertRemoteWebEnvironment(stored)
+          getClientForEnvironment(stored).statusOwner?.acceptVerified({
+            id: 'status.get',
+            ok: true,
+            result: runtimeStatus,
+            _meta: { runtimeId: runtimeStatus.runtimeId }
+          })
+          return {
+            ok: true,
+            environment: redactStoredWebRuntimeEnvironment(stored),
+            runtimeStatus,
+            updatedExisting: outcome.updatedExisting
+          }
+        } catch (error) {
+          return {
+            ok: false,
+            kind: 'environment-save-failed',
+            message:
+              error instanceof Error && error.message
+                ? error.message
+                : translate(
+                    'auto.web.webPreloadApi.remotePairingSaveFailed',
+                    'Orca verified the host but could not save it. Check browser storage and try again.'
+                  )
+          }
         }
       }
-      let client: WebRuntimeClient | null = null
-      let runtimeStatus: RuntimeStatus
-      try {
-        client = new WebRuntimeClient(pairedRuntimeConnectionFromOffer(parsed.value.pairing))
-        const response = (await client.call('status.get', undefined, {
-          timeoutMs: 15_000
-        })) as RuntimeRpcResponse<RuntimeStatus>
-        if (!response.ok) {
-          return {
-            ok: false,
-            kind: 'connection-interrupted',
-            message: response.error.message
-          }
-        }
-        const statusVerification = verifyRemotePairingRuntimeStatus(response.result)
-        if (!statusVerification.ok) {
-          return statusVerification
-        }
-        runtimeStatus = statusVerification.runtimeStatus
-      } catch (error) {
-        if (error instanceof Error && error.message.startsWith('Invalid public key')) {
-          return {
-            ok: false,
-            kind: 'access-link-invalid',
-            message: translate(
-              'auto.web.webPreloadApi.remotePairingInvalidDetails',
-              'This access link contains invalid connection details.'
-            )
-          }
-        }
-        if (
-          isWebRuntimeUnauthorizedError(error) ||
-          (error instanceof Error && error.message.startsWith('Unauthorized.'))
-        ) {
-          return {
-            ok: false,
-            kind: 'access-link-invalid',
-            message: error.message
-          }
-        }
-        return {
-          ok: false,
-          kind: 'host-unreachable',
-          message: translate(
-            'auto.web.webPreloadApi.remotePairingUnreachable',
-            'Cannot reach Orca at {{endpoint}}.',
-            { endpoint: parsed.value.displayEndpoint }
-          )
-        }
-      } finally {
-        client?.close()
-      }
-      const usesSshTunnel = parsed.value.endpointKind === 'loopback' && allowLoopback === true
       const nextEnvironment = {
         ...createStoredWebRuntimeEnvironment({
           name,
-          offer: parsed.value.pairing,
+          offer,
           previousEnvironment: webRuntimeState.activeEnvironment,
           ...(usesSshTunnel ? { connectionDependency: 'ssh-tunnel' as const } : {})
         }),
         ...(runtimeStatus.pairedDeviceId ? { pairedDeviceId: runtimeStatus.pairedDeviceId } : {})
       }
-      // Why: a browser storage failure must leave the currently active host usable.
       try {
         saveStoredWebRuntimeEnvironment(nextEnvironment)
       } catch {
@@ -170,39 +188,98 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
         runtimeStatus
       }
     },
-    // Why: the browser keeps a single paired server; pairing it again replaces that one.
-    repairFromPairingCode: async () => ({
-      ok: false,
-      kind: 'environment-save-failed',
-      message: translate(
-        'auto.web.webPreloadApi.remotePairingRepairUnavailable',
-        'Re-pairing is not available in the browser. Pair this browser with the server again.'
-      )
-    }),
-    // Teammate views from a paired device are the desktop's only.
+    repairFromPairingCode: async ({ selector, pairingCode, allowLoopback }) => {
+      const target = resolveEnvironment(selector)
+      if (isPrimaryWebEnvironmentId(target.id)) {
+        return {
+          ok: false,
+          kind: 'environment-save-failed',
+          message: translate(
+            'auto.web.webPreloadApi.remotePairingRepairUnavailable',
+            'Re-pairing is not available in the browser. Pair this browser with the server again.'
+          )
+        }
+      }
+      const verified = await verifyWebPairingAccessLink(pairingCode, allowLoopback)
+      if (!verified.ok) {
+        return verified
+      }
+      const { usesSshTunnel, runtimeStatus } = verified
+      try {
+        const outcome = await callRuntimeResult<XtWebAdminRepairEnvironmentResult>(
+          XT_WEB_ADMIN_ENVIRONMENTS_REPAIR_RPC,
+          {
+            selector: target.id,
+            pairingCode,
+            ...(usesSshTunnel ? { connectionDependency: 'ssh-tunnel' as const } : {}),
+            ...(runtimeStatus.platform ? { hostPlatform: runtimeStatus.platform } : {}),
+            ...(runtimeStatus.runtimeId ? { runtimeId: runtimeStatus.runtimeId } : {})
+          },
+          15_000
+        )
+        const stored = knownEnvironmentToStoredWeb(outcome.environment)
+        if (!stored) {
+          throw new Error('No WebSocket endpoint returned by host.')
+        }
+        manuallyDisconnectedEnvironmentIds.delete(stored.id)
+        upsertRemoteWebEnvironment(stored)
+        getClientForEnvironment(stored).statusOwner?.acceptVerified({
+          id: 'status.get',
+          ok: true,
+          result: runtimeStatus,
+          _meta: { runtimeId: runtimeStatus.runtimeId }
+        })
+        return {
+          ok: true,
+          environment: redactStoredWebRuntimeEnvironment(stored),
+          runtimeStatus
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          kind: 'environment-save-failed',
+          message:
+            error instanceof Error && error.message
+              ? error.message
+              : translate(
+                  'auto.web.webPreloadApi.remotePairingSaveFailed',
+                  'Orca verified the host but could not save it. Check browser storage and try again.'
+                )
+        }
+      }
+    },
     bindTeammateView: async () => {},
     resolve: async ({ selector }) =>
       redactStoredWebRuntimeEnvironment(resolveEnvironment(selector)),
     remove: async ({ selector }) => {
       const environment = resolveEnvironment(selector)
-      if (webRuntimeState.activeEnvironment?.id === environment.id) {
+      if (isPrimaryWebEnvironmentId(environment.id)) {
         removeActiveRuntimeEnvironment()
+      } else {
+        await callRuntimeResult<XtWebAdminRemoveEnvironmentResult>(
+          XT_WEB_ADMIN_ENVIRONMENTS_REMOVE_RPC,
+          { selector: environment.id },
+          15_000
+        )
+        removeRemoteWebEnvironment(environment.id)
       }
       manuallyDisconnectedEnvironmentIds.delete(environment.id)
       return { removed: redactStoredWebRuntimeEnvironment(environment) }
     },
     disconnect: async ({ selector }) => {
       const environment = resolveEnvironment(selector)
-      if (webRuntimeState.activeEnvironment?.id === environment.id) {
-        manuallyDisconnectedEnvironmentIds.add(environment.id)
+      manuallyDisconnectedEnvironmentIds.add(environment.id)
+      if (isPrimaryWebEnvironmentId(environment.id)) {
         disconnectActiveRuntimeEnvironment()
+      } else {
+        closeClientForEnvironment(environment.id)
       }
       return { disconnected: redactStoredWebRuntimeEnvironment(environment) }
     },
     connect: ({ selector, timeoutMs }) => {
       const environment = resolveEnvironment(selector)
       manuallyDisconnectedEnvironmentIds.delete(environment.id)
-      closeActiveRuntimeClients()
+      closeClientForEnvironment(environment.id)
       return callEnvironmentEnvelope<RuntimeStatus>(
         environment.id,
         'status.get',
@@ -213,7 +290,6 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
     getStatus: getWebRuntimeStatus,
     prepareBrowserClientHostPlacement: async () => ({ kind: 'server' }),
     call: callWebRuntimeEnvironment,
-    // Explicit undefined keeps the web fallback proxy from spoofing desktop-only sub-APIs.
     managedOrcad: undefined,
     portForwards: undefined,
     wslHosts: undefined,

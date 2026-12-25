@@ -242,20 +242,16 @@ export function buildSetupSettingsSections(
       searchEntries: getIntegrationsPaneSearchEntries(),
       group: 'setup'
     },
-    ...(showDesktopOnlySettings
-      ? [
-          {
-            id: 'mobile',
-            title: t('auto.hooks.useSettingsNavigationMetadata.1cd25673df', 'Mobile'),
-            description: t(
-              'auto.hooks.useSettingsNavigationMetadata.95a1886d94',
-              'Control terminals and agents from your phone.'
-            ),
-            icon: Smartphone,
-            searchEntries: getMobileSettingsPaneSearchEntries(),
-            group: 'setup'
-          }
-        ]
-      : [])
+    {
+      id: 'mobile',
+      title: t('auto.hooks.useSettingsNavigationMetadata.1cd25673df', 'Mobile'),
+      description: t(
+        'auto.hooks.useSettingsNavigationMetadata.95a1886d94',
+        'Control terminals and agents from your phone.'
+      ),
+      icon: Smartphone,
+      searchEntries: getMobileSettingsPaneSearchEntries(),
+      group: 'setup'
+    }
   ]
 }

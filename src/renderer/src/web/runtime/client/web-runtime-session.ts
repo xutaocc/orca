@@ -18,6 +18,15 @@ import {
 } from '../../pairing/web-runtime-environment'
 import { webRuntimeCredentialFor } from './web-runtime-credentials'
 import { registerActiveWebEnvironmentReader } from './web-active-environment-ref'
+import {
+  collectPoolStatusSnapshots,
+  findRemotePoolEnvironment,
+  pairingRevisionOfEnvironment,
+  removeRemotePoolEnvironment,
+  syncRemotePoolEnvironments,
+  updateRemotePoolRuntimeIdentity,
+  upsertRemotePoolEnvironment
+} from './web-remote-environment-pool'
 
 import { translate } from '@/i18n/i18n'
 
@@ -31,6 +40,8 @@ export const webRuntimeState: {
   worktreeCardV2RuntimeEnvironmentId: string | null
   activeClient: WebRuntimeClient | null
   activeClientEnvironmentId: string | null
+  remoteEnvironments: Map<string, StoredWebRuntimeEnvironment>
+  remoteClients: Map<string, WebRuntimeClient>
   cachedDetectedWorktrees: { loadedAt: number; worktrees: Worktree[] } | null
 } = {
   activeEnvironment: null,
@@ -42,6 +53,8 @@ export const webRuntimeState: {
   worktreeCardV2RuntimeEnvironmentId: null,
   activeClient: null,
   activeClientEnvironmentId: null,
+  remoteEnvironments: new Map(),
+  remoteClients: new Map(),
   cachedDetectedWorktrees: null
 }
 
@@ -55,8 +68,10 @@ export function subscribeWebRuntimeStatus(
   }
 }
 export function readWebRuntimeStatusSnapshots(): RuntimeHostStatusSnapshot[] {
-  const snapshot = webRuntimeState.activeClient?.statusOwner?.read()
-  return snapshot ? [snapshot] : []
+  return collectPoolStatusSnapshots(
+    webRuntimeState.activeClient,
+    webRuntimeState.remoteClients.values()
+  )
 }
 export async function observeWebRuntimeStatus(
   selector: string,
@@ -67,7 +82,10 @@ export async function observeWebRuntimeStatus(
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     return manuallyDisconnectedResponse(environment)
   }
-  const existing = webRuntimeState.activeClient?.statusOwner
+  const existing =
+    webRuntimeState.activeEnvironment?.id === environment.id
+      ? webRuntimeState.activeClient?.statusOwner
+      : webRuntimeState.remoteClients.get(environment.id)?.statusOwner
   if (existing) {
     return existing.refresh({ timeoutMs, observeOnly: true, ...(force ? { force } : {}) })
   }
@@ -92,6 +110,45 @@ export function invalidateRuntimeWorktreeCaches(): void {
   webRuntimeState.cachedDetectedWorktrees = null
 }
 
+export const isPrimaryWebEnvironmentId = (environmentId: string): boolean =>
+  webRuntimeState.activeEnvironment?.id === environmentId
+export const listRemoteWebEnvironments = (): StoredWebRuntimeEnvironment[] =>
+  Array.from(webRuntimeState.remoteEnvironments.values())
+export const syncRemoteWebEnvironments = (envs: readonly StoredWebRuntimeEnvironment[]): void =>
+  syncRemotePoolEnvironments(webRuntimeState, envs)
+export const upsertRemoteWebEnvironment = (env: StoredWebRuntimeEnvironment): void =>
+  upsertRemotePoolEnvironment(webRuntimeState, env)
+export const removeRemoteWebEnvironment = (environmentId: string): void =>
+  removeRemotePoolEnvironment(webRuntimeState, environmentId)
+export function closeClientForEnvironment(environmentId: string): void {
+  if (webRuntimeState.activeEnvironment?.id === environmentId) {
+    closeActiveRuntimeClients()
+    return
+  }
+  webRuntimeState.remoteClients.get(environmentId)?.close()
+  webRuntimeState.remoteClients.delete(environmentId)
+}
+
+function createRuntimeClientForEnvironment(
+  environment: StoredWebRuntimeEnvironment,
+  allowKeyMigration: boolean
+): WebRuntimeClient {
+  return new WebRuntimeClient(getPreferredWebRuntimeConnection(environment), {
+    credential: credentialFor(environment),
+    allowKeyMigration,
+    status: {
+      environmentId: environment.id,
+      pairingRevision: pairingRevisionOfEnvironment(environment),
+      publish: (snapshot) => {
+        for (const listener of statusListeners) {
+          listener(snapshot)
+        }
+      },
+      verified: (response) => updateEnvironmentFromResponse(environment, response)
+    }
+  })
+}
+
 export function getClientForEnvironment(
   environment: StoredWebRuntimeEnvironment
 ): WebRuntimeClient {
@@ -102,31 +159,24 @@ export function getClientForEnvironment(
   if (!isActivePairing(environment)) {
     throw new Error(PAIRING_CHANGED_MESSAGE)
   }
-  if (
-    !webRuntimeState.activeClient ||
-    webRuntimeState.activeClientEnvironmentId !== environment.id
-  ) {
-    webRuntimeState.activeClient?.close()
-    webRuntimeState.activeClient = new WebRuntimeClient(
-      getPreferredWebRuntimeConnection(environment),
-      {
-        credential: credentialFor(environment),
-        allowKeyMigration: true,
-        status: {
-          environmentId: environment.id,
-          pairingRevision: environment.pairingRevision ?? environment.createdAt,
-          publish: (snapshot) => {
-            for (const listener of statusListeners) {
-              listener(snapshot)
-            }
-          },
-          verified: (response) => updateEnvironmentFromResponse(environment, response)
-        }
-      }
-    )
-    webRuntimeState.activeClientEnvironmentId = environment.id
+  if (webRuntimeState.activeEnvironment?.id === environment.id) {
+    if (
+      !webRuntimeState.activeClient ||
+      webRuntimeState.activeClientEnvironmentId !== environment.id
+    ) {
+      webRuntimeState.activeClient?.close()
+      webRuntimeState.activeClient = createRuntimeClientForEnvironment(environment, true)
+      webRuntimeState.activeClientEnvironmentId = environment.id
+    }
+    return webRuntimeState.activeClient
   }
-  return webRuntimeState.activeClient
+  let client = webRuntimeState.remoteClients.get(environment.id)
+  if (!client) {
+    // Keep shared desktop tokens intact on synced remote servers; do not migrate them to browser-only keys.
+    client = createRuntimeClientForEnvironment(environment, false)
+    webRuntimeState.remoteClients.set(environment.id, client)
+  }
+  return client
 }
 
 function credentialFor(environment: StoredWebRuntimeEnvironment) {
@@ -185,11 +235,17 @@ export function manuallyDisconnectedResponse(
 
 export function resolveEnvironment(selector: string): StoredWebRuntimeEnvironment {
   const environment = requireActiveEnvironment()
-  if (selector === environment.id || selector === environment.name || selector === 'active') {
+  if (
+    selector === environment.id ||
+    selector === environment.name ||
+    selector === 'active' ||
+    environment.compatibleEnvironmentIds?.includes(selector)
+  ) {
     return environment
   }
-  if (environment.compatibleEnvironmentIds?.includes(selector)) {
-    return environment
+  const remote = findRemotePoolEnvironment(webRuntimeState, selector)
+  if (remote) {
+    return remote
   }
   throw new Error(`Unknown Orca runtime environment: ${selector}`)
 }
@@ -223,15 +279,16 @@ export function assertActiveEnvironment(environmentId: string): void {
   }
 }
 
-function pairingRevisionOf(environment: StoredWebRuntimeEnvironment): number {
-  return environment.pairingRevision ?? environment.createdAt
-}
-
 /** Re-pairing the same server keeps its id, so only the revision tells the pairings apart. */
 function isActivePairing(environment: StoredWebRuntimeEnvironment): boolean {
   const active = webRuntimeState.activeEnvironment
+  if (active?.id === environment.id) {
+    return pairingRevisionOfEnvironment(active) === pairingRevisionOfEnvironment(environment)
+  }
+  const remote = webRuntimeState.remoteEnvironments.get(environment.id)
   return (
-    active?.id === environment.id && pairingRevisionOf(active) === pairingRevisionOf(environment)
+    remote !== undefined &&
+    pairingRevisionOfEnvironment(remote) === pairingRevisionOfEnvironment(environment)
   )
 }
 
@@ -239,22 +296,28 @@ export function updateEnvironmentFromResponse(
   environment: StoredWebRuntimeEnvironment,
   response: RuntimeRpcResponse<unknown>
 ): void {
-  const active = webRuntimeState.activeEnvironment
-  if (!active || !isActivePairing(environment)) {
+  if (!isActivePairing(environment)) {
     return
   }
   const runtimeId = response.ok ? response._meta.runtimeId : (response._meta?.runtimeId ?? null)
+  const resultRecord =
+    response.ok && typeof response.result === 'object' && response.result !== null
+      ? (response.result as { pairedDeviceId?: unknown; machineName?: unknown })
+      : null
   const pairedDeviceId =
-    response.ok &&
-    typeof response.result === 'object' &&
-    response.result !== null &&
-    typeof (response.result as { pairedDeviceId?: unknown }).pairedDeviceId === 'string'
-      ? (response.result as { pairedDeviceId: string }).pairedDeviceId
-      : undefined
-  // Why the active record: the captured one may predate another reply's update of this pairing.
-  webRuntimeState.activeEnvironment = updateStoredEnvironmentRuntimeId(
-    active,
-    runtimeId,
-    pairedDeviceId
-  )
+    typeof resultRecord?.pairedDeviceId === 'string' ? resultRecord.pairedDeviceId : undefined
+  const machineName =
+    typeof resultRecord?.machineName === 'string' ? resultRecord.machineName : undefined
+  const active = webRuntimeState.activeEnvironment
+  if (active?.id === environment.id) {
+    // Why the active record: the captured one may predate another reply's update of this pairing.
+    webRuntimeState.activeEnvironment = updateStoredEnvironmentRuntimeId(
+      active,
+      runtimeId,
+      pairedDeviceId,
+      machineName
+    )
+    return
+  }
+  updateRemotePoolRuntimeIdentity(webRuntimeState, environment.id, runtimeId, pairedDeviceId)
 }

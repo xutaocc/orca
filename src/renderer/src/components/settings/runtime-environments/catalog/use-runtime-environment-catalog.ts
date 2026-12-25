@@ -8,6 +8,7 @@ import {
   type SetStateAction
 } from 'react'
 import { toast } from 'sonner'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { translate } from '@/i18n/i18n'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
@@ -46,10 +47,18 @@ export function forgetCachedRuntimeHostDetails(environmentId: string): void {
   lastSettledDetails.delete(environmentId)
 }
 
+function isVisibleRemoteServer(environment: PublicKnownRuntimeEnvironment): boolean {
+  if (!isListedRemoteServer(environment)) {
+    return false
+  }
+  // In web-client mode, the primary paired host (`web-*`) is represented by the "This computer" section.
+  return !(isWebClientLocation() && environment.id.startsWith('web-'))
+}
+
 export function useRuntimeEnvironmentCatalog(): RuntimeEnvironmentCatalog {
   const savedEnvironments = useAppStoreKey('runtimeEnvironments')
   const environments = useMemo(
-    () => savedEnvironments.filter(isListedRemoteServer),
+    () => savedEnvironments.filter(isVisibleRemoteServer),
     [savedEnvironments]
   )
   const [isLoading, setIsLoading] = useState(false)
@@ -82,7 +91,7 @@ export function useRuntimeEnvironmentCatalog(): RuntimeEnvironmentCatalog {
       }
       try {
         const nextEnvironments = await window.api.runtimeEnvironments.list()
-        const visibleEnvironments = nextEnvironments.filter(isListedRemoteServer)
+        const visibleEnvironments = nextEnvironments.filter(isVisibleRemoteServer)
         // Prune removed servers from store status so they cannot linger in sidebar pickers.
         useAppStore.getState().setRuntimeEnvironments(nextEnvironments)
         if (verified) {

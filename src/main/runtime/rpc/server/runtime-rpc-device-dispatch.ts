@@ -51,6 +51,7 @@ type PairedDeviceContext = Pick<
   | 'delegatedMobileDevices'
   | 'delegatedPhoneServerOffers'
   | 'pairedDesktopMobileOffers'
+  | 'webAdminSharing'
   | 'pairingDirectEndpoints'
 >
 
@@ -70,6 +71,10 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
     _device: DeviceEntry,
     _authenticatedSocket: AuthenticatedMobileSocket | undefined
   ): RpcDispatchStreamingOptions['pairedDesktopMobileOffers'] {
+    return undefined
+  }
+
+  protected webAdminSharing(_device: DeviceEntry): RpcDispatchStreamingOptions['webAdminSharing'] {
     return undefined
   }
 
@@ -131,7 +136,8 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
         })
       ),
       delegatedPhoneServerOffers: this.delegatedPhoneServerOffers(device),
-      pairedDesktopMobileOffers: this.pairedDesktopMobileOffers(device, authenticatedSocket)
+      pairedDesktopMobileOffers: this.pairedDesktopMobileOffers(device, authenticatedSocket),
+      webAdminSharing: this.webAdminSharing(device)
     }
   }
 

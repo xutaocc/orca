@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Copy, Globe, Loader2 } from 'lucide-react'
 import type { RuntimeAccessGrant } from '../../../../../../shared/remote-runtime/host-catalog/runtime-access-grants'
+import type { RuntimeGrantCopyKind } from './use-reissue-runtime-grant'
 import { Button } from '../../../ui/button'
 import { cn } from '@/lib/class-names'
 import { getIntlLocale, translate } from '@/i18n/i18n'
@@ -97,12 +98,30 @@ function ActiveLinksScroller({
   )
 }
 
+function formatExpiryStatus(
+  grant: RuntimeAccessGrant,
+  intlLocale: string
+): { text: string; expired: boolean } {
+  if (grant.lastSeenAt !== null || grant.expiresAt == null) {
+    return { text: '永久', expired: false }
+  }
+  if (grant.expiresAt <= Date.now()) {
+    return { text: '已过期', expired: true }
+  }
+  return {
+    text: `过期于 ${formatAccessTimestamp(grant.expiresAt, intlLocale)}`,
+    expired: false
+  }
+}
+
 type RuntimeAccessGrantListProps = {
   className?: string
   grants: RuntimeAccessGrant[]
   currentGrantId: string | null
   isLoading: boolean
   revokingGrantId: string | null
+  copyingGrantKey?: string | null
+  onCopyLink?: (grant: RuntimeAccessGrant, kind: RuntimeGrantCopyKind) => void
   onRevoke: (grant: RuntimeAccessGrant) => void
 }
 
@@ -112,6 +131,8 @@ export function RuntimeAccessGrantList({
   currentGrantId,
   isLoading,
   revokingGrantId,
+  copyingGrantKey = null,
+  onCopyLink,
   onRevoke
 }: RuntimeAccessGrantListProps): React.JSX.Element {
   const t = useTranslate()
@@ -135,6 +156,9 @@ export function RuntimeAccessGrantList({
           {grants.map((grant) => {
             const isCurrent = currentGrantId === grant.deviceId
             const isRevoking = revokingGrantId === grant.deviceId
+            const isCopyingPairing = copyingGrantKey === `${grant.deviceId}:pairing`
+            const isCopyingWeb = copyingGrantKey === `${grant.deviceId}:web`
+            const expiry = formatExpiryStatus(grant, intlLocale)
             return (
               <div
                 key={grant.deviceId}
@@ -171,6 +195,14 @@ export function RuntimeAccessGrantList({
                           'auto.components.settings.RuntimeAccessGrantList.df142657a5',
                           'Not used yet'
                         )}
+                    {' · '}
+                    <span
+                      className={
+                        expiry.expired ? 'font-medium text-amber-600 dark:text-amber-400' : ''
+                      }
+                    >
+                      {expiry.text}
+                    </span>
                   </div>
                   {grant.usesLegacyEncryption ? (
                     <LegacyEncryptionNotice
@@ -188,21 +220,57 @@ export function RuntimeAccessGrantList({
                     </div>
                   ) : null}
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => onRevoke(grant)}
-                  disabled={isRevoking}
-                  aria-label={t(
-                    'auto.components.settings.RuntimeAccessGrantList.6f6d5188ed',
-                    'Revoke {{value0}}',
-                    { value0: grantDisplayName(grant, t, intlLocale) }
-                  )}
-                >
-                  {isRevoking ? <Loader2 className="animate-spin" /> : null}
-                  {t('auto.components.settings.RuntimeAccessGrantList.revoke', 'Revoke')}
-                </Button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {onCopyLink ? (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => onCopyLink(grant, 'pairing')}
+                        disabled={isRevoking || isCopyingPairing || isCopyingWeb}
+                        title="生成并复制新的访问链接（orca://pair）"
+                      >
+                        {isCopyingPairing ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <Copy className="size-3" />
+                        )}
+                        复制链接
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => onCopyLink(grant, 'web')}
+                        disabled={isRevoking || isCopyingPairing || isCopyingWeb}
+                        title="生成并复制新的浏览器直连链接（web-index.html）"
+                      >
+                        {isCopyingWeb ? (
+                          <Loader2 className="size-3 animate-spin" />
+                        ) : (
+                          <Globe className="size-3" />
+                        )}
+                        复制 Web
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => onRevoke(grant)}
+                    disabled={isRevoking}
+                    aria-label={t(
+                      'auto.components.settings.RuntimeAccessGrantList.6f6d5188ed',
+                      'Revoke {{value0}}',
+                      { value0: grantDisplayName(grant, t, intlLocale) }
+                    )}
+                  >
+                    {isRevoking ? <Loader2 className="animate-spin" /> : null}
+                    {t('auto.components.settings.RuntimeAccessGrantList.revoke', 'Revoke')}
+                  </Button>
+                </div>
               </div>
             )
           })}

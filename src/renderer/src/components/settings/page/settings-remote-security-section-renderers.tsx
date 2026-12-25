@@ -20,14 +20,10 @@ export function renderServersSettingsSection(
       <SettingsSection
         id="servers"
         title={t('auto.components.settings.Settings.022effa46f', 'Remote Orca servers')}
-        description={
-          model.isWebClient
-            ? t('auto.components.settings.Settings.7686cb5c36', 'Connect to a saved Orca server.')
-            : t(
-                'auto.components.settings.Settings.remoteServersDescription',
-                'Work on another machine from here.'
-              )
-        }
+        description={t(
+          'auto.components.settings.Settings.remoteServersDescription',
+          'Work on another machine from here.'
+        )}
         searchEntries={navigation.getSectionSearchEntries('servers')}
         fullWidthDescriptionOnNarrow
       >
@@ -35,8 +31,8 @@ export function renderServersSettingsSection(
           <RuntimeEnvironmentsPane
             settings={model.settings}
             setActiveRuntimeEnvironmentPreference={model.setActiveRuntimeEnvironmentPreference}
-            canGeneratePairingUrl={!model.isWebClient}
-            allowLocalRuntime={!model.isWebClient}
+            canGeneratePairingUrl
+            allowLocalRuntime
             addServerIntentSignal={model.remoteServerAddIntentSignal}
           />
         ) : null}

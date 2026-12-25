@@ -163,7 +163,7 @@ export function renderMobileSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
-  return model.showDesktopOnlySettings ? (
+  return (
     <SettingsSection
       id="mobile"
       title={t('auto.components.settings.Settings.c40dadaac8', 'Mobile')}
@@ -186,7 +186,7 @@ export function renderMobileSettingsSection(
         <MobileSettingsPane hostScope={model.settingsHostScope} />
       ) : null}
     </SettingsSection>
-  ) : null
+  )
 }
 
 export function renderAutomationsSettingsSection(

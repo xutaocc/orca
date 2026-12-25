@@ -1,3 +1,5 @@
+import { resolveWebPrimaryHostFields } from './sidebar-web-primary-host'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { shallow } from '@/store/shallow'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
@@ -124,68 +126,88 @@ export function buildSidebarHostOptions(
   const activeRuntimeHostId = args.settings?.activeRuntimeEnvironmentId?.trim()
     ? toRuntimeExecutionHostId(args.settings.activeRuntimeEnvironmentId.trim())
     : null
-  return buildExecutionHostRegistry({
-    repos: args.repos,
-    settings: args.settings,
-    sshTargetLabels: args.sshTargetLabels,
-    sshConnectionStates: args.sshConnectionStates,
-    runtimeEnvironments: args.runtimeEnvironments,
-    runtimeStatusByEnvironmentId: args.runtimeStatusByEnvironmentId,
-    hostLabelOverrides: args.hostLabelOverrides,
-    ephemeralVmHosts: args.ephemeralVmHosts
-  }).map((host) => {
-    if (host.kind === 'local') {
-      return {
-        ...host,
-        isDefaultLocalLabel: host.isDefaultLocalLabel,
-        presence: 'local'
-      }
-    }
-    if (host.kind === 'ssh') {
-      const targetId = decodeURIComponent(host.id.slice('ssh:'.length))
-      const state = args.sshConnectionStates?.get(targetId)
-      // Disconnected hosts remain listed when configured or still referenced by projects.
-      return {
-        ...host,
-        ...(host.health === 'error' && state
-          ? { failureReason: sshConnectFailureText(state, state.error?.trim() || host.detail, t) }
-          : {}),
-        presence: configuredSshTargetIds.has(targetId)
-          ? 'configured'
-          : projectSshTargetIds.has(targetId)
-            ? 'project'
-            : 'active'
-      }
-    }
-    const wsl = wslDistroByHostId.get(host.id)
-    const status = wsl
-      ? wslHostStatusForDisplay(
-          args.wslHostStatuses?.[wsl.environmentId],
-          isUnansweredRuntimeHostEntry(args.runtimeStatusByEnvironmentId?.get(wsl.environmentId))
-        )
-      : undefined
-    return {
-      ...host,
-      ...(wsl && args.wslHostServerFilesMissing === true
-        ? {
-            wslDistro: wsl.distro,
-            wslUnavailable: 'server-files-missing' as const,
-            detail: getWslHostRowServerFilesMissingDetail(t),
-            health: 'disconnected' as const
+  return (
+    buildExecutionHostRegistry({
+      repos: args.repos,
+      settings: args.settings,
+      sshTargetLabels: args.sshTargetLabels,
+      sshConnectionStates: args.sshConnectionStates,
+      runtimeEnvironments: args.runtimeEnvironments,
+      runtimeStatusByEnvironmentId: args.runtimeStatusByEnvironmentId,
+      hostLabelOverrides: args.hostLabelOverrides,
+      ephemeralVmHosts: args.ephemeralVmHosts
+    })
+      // In web-client mode the browser has no local host; primary server projects live under `runtime:web-*`.
+      .filter(
+        (host) =>
+          !(
+            isWebClientLocation() &&
+            host.kind === 'local' &&
+            (args.runtimeEnvironments?.length ?? 0) > 0
+          )
+      )
+      .map((host) => {
+        if (host.kind === 'local') {
+          return {
+            ...host,
+            isDefaultLocalLabel: host.isDefaultLocalLabel,
+            presence: 'local'
           }
-        : wsl && args.wslHostsEnabled === false
-          ? {
-              wslDistro: wsl.distro,
-              wslUnavailable: 'turned-off' as const,
-              detail: getWslHostRowTurnedOffDetail(t),
-              health: 'disconnected' as const
-            }
-          : wsl
-            ? wslHostRowFields(wsl.distro, host.health, status, t)
-            : {}),
-      presence: host.id === activeRuntimeHostId ? 'active' : 'project'
-    }
-  })
+        }
+        if (host.kind === 'ssh') {
+          const targetId = decodeURIComponent(host.id.slice('ssh:'.length))
+          const state = args.sshConnectionStates?.get(targetId)
+          // Disconnected hosts remain listed when configured or still referenced by projects.
+          return {
+            ...host,
+            ...(host.health === 'error' && state
+              ? {
+                  failureReason: sshConnectFailureText(state, state.error?.trim() || host.detail, t)
+                }
+              : {}),
+            presence: configuredSshTargetIds.has(targetId)
+              ? 'configured'
+              : projectSshTargetIds.has(targetId)
+                ? 'project'
+                : 'active'
+          }
+        }
+        const wsl = wslDistroByHostId.get(host.id)
+        const webPrimary = wsl
+          ? null
+          : resolveWebPrimaryHostFields(host.id, args.runtimeStatusByEnvironmentId, t)
+        const status = wsl
+          ? wslHostStatusForDisplay(
+              args.wslHostStatuses?.[wsl.environmentId],
+              isUnansweredRuntimeHostEntry(
+                args.runtimeStatusByEnvironmentId?.get(wsl.environmentId)
+              )
+            )
+          : undefined
+        return {
+          ...host,
+          ...webPrimary,
+          ...(wsl && args.wslHostServerFilesMissing === true
+            ? {
+                wslDistro: wsl.distro,
+                wslUnavailable: 'server-files-missing' as const,
+                detail: getWslHostRowServerFilesMissingDetail(t),
+                health: 'disconnected' as const
+              }
+            : wsl && args.wslHostsEnabled === false
+              ? {
+                  wslDistro: wsl.distro,
+                  wslUnavailable: 'turned-off' as const,
+                  detail: getWslHostRowTurnedOffDetail(t),
+                  health: 'disconnected' as const
+                }
+              : wsl
+                ? wslHostRowFields(wsl.distro, host.health, status, t)
+                : {}),
+          presence: host.id === activeRuntimeHostId ? 'active' : 'project'
+        }
+      })
+  )
 }
 
 function wslHostRowFields(

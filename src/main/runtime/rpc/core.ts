@@ -2,6 +2,7 @@ import type {
   DelegatedPhoneServerOfferParams,
   DelegatedPhoneServerOfferResult
 } from '../../../shared/remote-runtime/pairing/delegated-phone-server-offer-contract'
+import type { XtWebAdminSharingRpcContext } from '../../../shared/xt-web-admin/xt-web-admin-types'
 import type { PairedDesktopMobileOffersRpcContext } from '../../../shared/remote-runtime/pairing/paired-desktop-mobile-offer-contract'
 import type { DeclareOrcaAccountParams } from '../../../shared/remote-runtime/pairing/paired-desktop-account-contract'
 import type { RuntimeClientCapabilities } from './callers/runtime-client-capabilities'
@@ -254,6 +255,7 @@ export type RpcContext = {
   }
   // A top-level runtime-paired desktop only: mint phone offers on this host and manage phones it added.
   pairedDesktopMobileOffers?: PairedDesktopMobileOffersRpcContext
+  webAdminSharing?: XtWebAdminSharingRpcContext
   // Binary terminal transport is absent on Unix and non-E2EE WebSocket paths.
   sendBinary?: RpcBinarySender
   // Register only handler-owned stream ids; binary frames arrive outside JSON-RPC.
@@ -350,9 +352,6 @@ export function eraseRpcMethods(methods: readonly RpcMethodDeclaration[]): reado
 export function eraseRpcMethods(
   methods: readonly RpcStreamingMethodWithParams<never>[]
 ): readonly RpcStreamingMethod[]
-export function eraseRpcMethods(
-  methods: readonly RpcAnyMethodDeclaration[]
-): readonly RpcAnyMethod[]
 // Erase once after contravariance blocks assignment; handlers still receive dispatcher-parsed input.
 export function eraseRpcMethods(
   methods: readonly RpcAnyMethodDeclaration[]

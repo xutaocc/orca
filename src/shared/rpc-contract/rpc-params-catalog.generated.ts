@@ -1281,6 +1281,16 @@ import {
 } from './workspaces/worktree-params'
 import { WorktreeAdoptProvisionedRoot } from './workspaces/worktree-provisioned-root-params'
 import { XtPromptGenerationParamsSchema } from './xt-session-tools-params'
+import {
+  XtWebAdminGetMobilePairingOfferParamsSchema,
+  XtWebAdminGetRuntimePairingUrlParamsSchema,
+  XtWebAdminReissueRuntimeAccessLinkParamsSchema,
+  XtWebAdminRemoveEnvironmentParamsSchema,
+  XtWebAdminRepairEnvironmentParamsSchema,
+  XtWebAdminRevokeMobileDeviceParamsSchema,
+  XtWebAdminRevokeRuntimeAccessParamsSchema,
+  XtWebAdminUpsertEnvironmentParamsSchema
+} from './xt-web-admin-params'
 import { RepoIconDataUrlsParams } from '../sidebar-list/catalog/repo-icon-data-urls-contract'
 import { SidebarInputsReadParams } from '../sidebar-list/feed/sidebar-inputs-feed-contract'
 import {
@@ -2681,7 +2691,19 @@ export const RPC_PARAMS_BY_METHOD = {
   'worktree.show': WorktreeShow,
   'worktree.sleep': WorktreeSleepParams,
   'worktree.teardownMissingTerminals': WorktreeTeardownMissingTerminalsParams,
-  'xtSessionTools.generatePrompt': XtPromptGenerationParamsSchema
+  'xtSessionTools.generatePrompt': XtPromptGenerationParamsSchema,
+  'xtWebAdmin.environments.list': null,
+  'xtWebAdmin.environments.remove': XtWebAdminRemoveEnvironmentParamsSchema,
+  'xtWebAdmin.environments.repairFromPairingCode': XtWebAdminRepairEnvironmentParamsSchema,
+  'xtWebAdmin.environments.upsertFromPairingCode': XtWebAdminUpsertEnvironmentParamsSchema,
+  'xtWebAdmin.sharing.getMobilePairingOffer': XtWebAdminGetMobilePairingOfferParamsSchema,
+  'xtWebAdmin.sharing.getRuntimePairingUrl': XtWebAdminGetRuntimePairingUrlParamsSchema,
+  'xtWebAdmin.sharing.listMobileDevices': null,
+  'xtWebAdmin.sharing.listNetworkInterfaces': null,
+  'xtWebAdmin.sharing.listRuntimeAccessGrants': null,
+  'xtWebAdmin.sharing.reissueRuntimeAccessLink': XtWebAdminReissueRuntimeAccessLinkParamsSchema,
+  'xtWebAdmin.sharing.revokeMobileDevice': XtWebAdminRevokeMobileDeviceParamsSchema,
+  'xtWebAdmin.sharing.revokeRuntimeAccess': XtWebAdminRevokeRuntimeAccessParamsSchema
 } as const
 
 // Why: these methods bind a schema the shared contract cannot hold because its value

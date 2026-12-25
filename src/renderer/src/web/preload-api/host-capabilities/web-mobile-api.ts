@@ -1,48 +1,36 @@
-import { translate } from '@/i18n/i18n'
 import { encodePairingQrDataUrl } from '@/lib/remote-pairing/pairing-qr-data-url'
 import type { PreloadApi } from '../../../../../preload/api-types'
+import type { RuntimeAccessGrant } from '../../../../../shared/remote-runtime/host-catalog/runtime-access-grants'
 import {
-  PAIRED_DESKTOP_CREATE_MOBILE_OFFER_METHOD,
-  PAIRED_DESKTOP_LIST_MOBILE_METHOD,
-  PAIRED_DESKTOP_REVOKE_MOBILE_METHOD,
-  type PairedDesktopListMobileResult,
-  type PairedDesktopMobileOfferResult,
-  type PairedDesktopRevokeMobileResult
-} from '../../../../../shared/remote-runtime/pairing/paired-desktop-mobile-offer-contract'
+  XT_WEB_ADMIN_SHARING_GET_MOBILE_OFFER_RPC,
+  XT_WEB_ADMIN_SHARING_GET_PAIRING_URL_RPC,
+  XT_WEB_ADMIN_SHARING_LIST_GRANTS_RPC,
+  XT_WEB_ADMIN_SHARING_LIST_INTERFACES_RPC,
+  XT_WEB_ADMIN_SHARING_LIST_MOBILE_DEVICES_RPC,
+  XT_WEB_ADMIN_SHARING_REISSUE_GRANT_RPC,
+  XT_WEB_ADMIN_SHARING_REVOKE_GRANT_RPC,
+  XT_WEB_ADMIN_SHARING_REVOKE_MOBILE_DEVICE_RPC,
+  type XtWebAdminGetMobilePairingOfferResult,
+  type XtWebAdminGetRuntimePairingUrlResult,
+  type XtWebAdminMobileDevice,
+  type XtWebAdminNetworkInterface
+} from '../../../../../shared/xt-web-admin/xt-web-admin-types'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { noopUnsubscribe } from '../web-storage'
 
 type MobileApi = PreloadApi['mobile']
 
-// The server refuses a session-only or relayed browser key; its own CLI can still pair a phone.
-function isRefusedBrowser(error: unknown): boolean {
-  return error instanceof Error && error.message.includes('runtime_device_required')
-}
-
 const getPairingQR: MobileApi['getPairingQR'] = async (args) => {
-  let offer: PairedDesktopMobileOfferResult
-  try {
-    // The server advertises the address it listens on; a browser cannot pick another.
-    offer = await callRuntimeResult<PairedDesktopMobileOfferResult>(
-      PAIRED_DESKTOP_CREATE_MOBILE_OFFER_METHOD,
-      {
-        connectionMode: args?.connectionMode ?? 'local-only',
-        ...(args?.rotate ? { rotate: true } : {})
-      }
-    )
-  } catch (error) {
-    if (!isRefusedBrowser(error)) {
-      throw error
-    }
-    return {
-      available: false,
-      reason: 'pair_from_terminal',
-      guidance: translate(
-        'components.mobile.web.pairFromTerminal',
-        'To pair a phone with this server, open a terminal and run `orca pair --mobile`.'
-      )
-    }
-  }
+  const offer = await callRuntimeResult<XtWebAdminGetMobilePairingOfferResult>(
+    XT_WEB_ADMIN_SHARING_GET_MOBILE_OFFER_RPC,
+    {
+      ...(args?.address ? { address: args.address } : {}),
+      ...(args?.connectionMode ? { connectionMode: args.connectionMode } : {}),
+      ...(args?.localPath !== undefined ? { localPath: args.localPath } : {}),
+      ...(args?.rotate ? { rotate: true } : {})
+    },
+    15_000
+  ).catch(() => ({ available: false as const }))
   if (!offer.available) {
     return offer
   }
@@ -52,48 +40,68 @@ const getPairingQR: MobileApi['getPairingQR'] = async (args) => {
     ...qr,
     ...(qr.qrDataUrl === null ? { qrError: 'encoding_failed' as const } : {}),
     pairingUrl: offer.pairingUrl,
-    endpoint: null,
+    endpoint: offer.endpoint,
     deviceId: offer.deviceId,
     connectionMode: offer.connectionMode,
-    expiresAt: offer.offerExpiresAt
+    expiresAt: offer.expiresAt
   }
 }
 
-// Only the phones this browser paired: the server lists a caller's own.
-const listDevices: MobileApi['listDevices'] = async () => {
-  try {
-    const { devices } = await callRuntimeResult<PairedDesktopListMobileResult>(
-      PAIRED_DESKTOP_LIST_MOBILE_METHOD
-    )
-    return { devices: devices.map((device) => ({ ...device, lastSeenAt: device.lastSeenAt ?? 0 })) }
-  } catch {
-    return { devices: [] }
-  }
-}
+const listDevices: MobileApi['listDevices'] = async () =>
+  callRuntimeResult<{ devices: XtWebAdminMobileDevice[] }>(
+    XT_WEB_ADMIN_SHARING_LIST_MOBILE_DEVICES_RPC,
+    undefined,
+    10_000
+  ).catch(() => ({ devices: [] }))
 
-const revokeDevice: MobileApi['revokeDevice'] = async ({ deviceId }) => {
-  const { status } = await callRuntimeResult<PairedDesktopRevokeMobileResult>(
-    PAIRED_DESKTOP_REVOKE_MOBILE_METHOD,
-    { deviceId }
-  )
-  return status === 'not_found'
-    ? { revoked: false, alreadyRevoked: true }
-    : { revoked: status === 'revoked' }
-}
+const revokeDevice: MobileApi['revokeDevice'] = async ({ deviceId }) =>
+  callRuntimeResult<{
+    revoked: boolean
+    alreadyRevoked?: boolean
+    relayCleanupFailed?: boolean
+  }>(XT_WEB_ADMIN_SHARING_REVOKE_MOBILE_DEVICE_RPC, { deviceId }, 10_000).catch(() => ({
+    revoked: false
+  }))
 
 export function createWebMobileApi(): Partial<PreloadApi> {
   return {
     mobile: {
-      listNetworkInterfaces: () => Promise.resolve({ interfaces: [] }),
+      listNetworkInterfaces: async () =>
+        callRuntimeResult<{ interfaces: XtWebAdminNetworkInterface[] }>(
+          XT_WEB_ADMIN_SHARING_LIST_INTERFACES_RPC,
+          undefined,
+          10_000
+        ).catch(() => ({ interfaces: [] })),
       getPairingQR,
       getWindowsFirewallStatus: () => Promise.resolve({ supported: false }),
       repairWindowsFirewall: () => Promise.resolve({ ok: false, reason: 'unsupported' }),
       openWindowsNetworkSettings: () => Promise.resolve(false),
-      getRuntimePairingUrl: () => Promise.resolve({ available: false }),
+      getRuntimePairingUrl: async (args) =>
+        callRuntimeResult<XtWebAdminGetRuntimePairingUrlResult>(
+          XT_WEB_ADMIN_SHARING_GET_PAIRING_URL_RPC,
+          args,
+          15_000
+        ).catch(() => ({ available: false as const })),
       listDevices,
       revokeDevice,
-      listRuntimeAccessGrants: () => Promise.resolve({ grants: [] }),
-      revokeRuntimeAccess: () => Promise.resolve({ revoked: false }),
+      listRuntimeAccessGrants: async () =>
+        callRuntimeResult<{ grants: RuntimeAccessGrant[] }>(
+          XT_WEB_ADMIN_SHARING_LIST_GRANTS_RPC,
+          undefined,
+          10_000
+        ).catch(() => ({ grants: [] })),
+      revokeRuntimeAccess: async ({ deviceId }) =>
+        callRuntimeResult<{ revoked: boolean; alreadyRevoked?: boolean }>(
+          XT_WEB_ADMIN_SHARING_REVOKE_GRANT_RPC,
+          { deviceId },
+          10_000
+        ).catch(() => ({ revoked: false })),
+      reissueRuntimeAccessLink: async (args) =>
+        callRuntimeResult<XtWebAdminGetRuntimePairingUrlResult>(
+          XT_WEB_ADMIN_SHARING_REISSUE_GRANT_RPC,
+          args,
+          15_000
+        ).catch(() => ({ available: false as const })),
       getRelayStatus: () => Promise.resolve({ status: 'offline' as const }),
       onRelayStatusChanged: () => noopUnsubscribe,
       onDevicesChanged: () => noopUnsubscribe,

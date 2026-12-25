@@ -76,6 +76,10 @@ export const LAZY_INTEGRATION_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] =
       (await import('../../../xt-session-tools/xt-prompt-generation-rpc')).XT_SESSION_TOOLS_METHODS
   ),
   prefixRpcMethodGroup(
+    ['xtWebAdmin.'],
+    async () => (await import('../../../xt-web-admin/xt-web-admin-rpc')).XT_WEB_ADMIN_METHODS
+  ),
+  prefixRpcMethodGroup(
     ['gitlab.'],
     async () => (await import('./source-control/gitlab/gitlab')).GITLAB_METHODS
   ),

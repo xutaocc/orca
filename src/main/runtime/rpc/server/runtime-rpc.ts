@@ -1,5 +1,8 @@
 // Why: the single security boundary for the bundled CLI — auth-token enforcement, metadata publication, transport orchestration.
 import { RuntimeRpcMobilePairing } from './runtime-rpc-mobile-pairing'
+import type { DeviceEntry } from './pairing/device-entry'
+import type { RpcContext } from '../core'
+import { createWebAdminSharingContext } from '../../../xt-web-admin/xt-web-admin-sharing'
 import { publishHostDescriptor } from '../../hosts/platform-probe/host-descriptor'
 import type { OrcaRuntimeRpcServerOptions } from './runtime-rpc-pairing-types'
 import { peerViewEnded } from '../../../bots/team-share/teammate-peer-view-request'
@@ -49,6 +52,10 @@ export class OrcaRuntimeRpcServer extends RuntimeRpcMobilePairing {
   }
 
   /** Each bot's teammates with a share device on it: who already accepted its share. */
+  protected override webAdminSharing(device: DeviceEntry): RpcContext['webAdminSharing'] {
+    return device.scope === 'runtime' ? createWebAdminSharingContext(this) : undefined
+  }
+
   reachedAccounts(): ReadonlyMap<string, ReadonlySet<string>> {
     const reached = new Map<string, Set<string>>()
     for (const device of this.getBotShareDevices()?.list() ?? []) {

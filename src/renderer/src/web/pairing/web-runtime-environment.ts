@@ -220,10 +220,14 @@ export function getPreferredWebRuntimeConnection(
 export function updateStoredEnvironmentRuntimeId(
   environment: StoredWebRuntimeEnvironment,
   runtimeId: string | null,
-  pairedDeviceId?: string
+  pairedDeviceId?: string,
+  machineName?: string
 ): StoredWebRuntimeEnvironment {
   const now = Date.now()
+  const nextName = machineName?.trim() || undefined
+  const nameChanged = Boolean(nextName && nextName !== environment.name)
   if (
+    !nameChanged &&
     runtimeId === environment.runtimeId &&
     (!pairedDeviceId || pairedDeviceId === environment.pairedDeviceId) &&
     environment.lastUsedAt != null &&
@@ -234,6 +238,7 @@ export function updateStoredEnvironmentRuntimeId(
   }
   const next = {
     ...environment,
+    ...(nextName ? { name: nextName } : {}),
     runtimeId,
     ...(pairedDeviceId ? { pairedDeviceId } : {}),
     updatedAt: now,

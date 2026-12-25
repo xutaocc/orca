@@ -88,6 +88,9 @@ export const mobileApi = {
   revokeRuntimeAccess: (args: { deviceId: string }): Promise<{ revoked: boolean }> =>
     ipcRenderer.invoke('mobile:revokeRuntimeAccess', args),
 
+  reissueRuntimeAccessLink: (args: { deviceId: string; address?: string }) =>
+    ipcRenderer.invoke('mobile:reissueRuntimeAccessLink', args),
+
   getRelayStatus: (): Promise<MobileRelayStatusDetail> =>
     ipcRenderer.invoke('mobile:getRelayStatus'),
 
