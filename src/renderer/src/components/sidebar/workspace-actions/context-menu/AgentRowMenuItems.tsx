@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, BellOff, Folder, SquareArrowOutUpRight, X } from 'lucide-react'
+import { Bell, BellOff, Folder, ListChecks, SquareArrowOutUpRight, X } from 'lucide-react'
 import {
   DropdownMenuContent,
   DropdownMenuItem,
@@ -14,6 +14,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { isAgentRowUnvisited } from '@/components/sidebar/workspace-card/activity/worktree-card-agent-ack-inputs'
 import { CopyTabIdMenuItem } from '@/components/tab-bar/pane-actions/CopyTabIdMenuItem'
 import { NativeChatCliForkMenuItems } from '@/components/tab-bar/session-actions/NativeChatCliForkMenuItems'
+import { enterXtBulkCloseForWorktree } from '@/features/xt-sidebar-bulk-close/xt-sidebar-bulk-close-store'
 import { resolveAgentRowMenuTab, type AgentRowMenuTarget } from './agent-row-menu-target'
 
 export function AgentRowAwareMenuContent({
@@ -142,6 +143,15 @@ function AgentRowMenuItems({
           }}
         />
       ) : null}
+      <DropdownMenuItem
+        onSelect={() => {
+          enterXtBulkCloseForWorktree(worktreeId, { initialTabId: agent.tab.id })
+          onClose()
+        }}
+      >
+        <ListChecks className="size-3.5" />
+        多选关闭
+      </DropdownMenuItem>
       {target.dismiss ? (
         <DropdownMenuItem onSelect={target.dismiss}>
           <X className="size-3.5" />

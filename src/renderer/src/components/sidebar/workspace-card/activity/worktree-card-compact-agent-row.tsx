@@ -21,6 +21,11 @@ import { useAgentRowConversationNaming } from '@/components/dashboard/rows/use-a
 import { ForkMarkedName } from '@/components/native-chat/fork/ForkMarkedName'
 import { forkMarkedNameText } from '@/components/native-chat/fork/fork-marked-name-text'
 import { useXtSidebarForkIndex } from '@/features/xt-session-tools/hooks/use-xt-sidebar-fork-index'
+import { XtBulkCloseCheckbox } from '@/features/xt-sidebar-bulk-close/XtBulkCloseCheckbox'
+import {
+  toggleXtBulkCloseTab,
+  useXtBulkCloseRowState
+} from '@/features/xt-sidebar-bulk-close/xt-sidebar-bulk-close-store'
 import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
 import { agentNoUpdateText } from '@/components/agent/status/agent-no-update-text'
@@ -169,6 +174,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const t = useTranslate()
   const view = useClaudeAgentRowView(agent)
   const highlighted = view ? view.current && view.focused : isFocusedPane
+  const bulkClose = useXtBulkCloseRowState(agent.tab.worktreeId, agent.tab.id)
   const hasChildDisclosure =
     typeof childAgentCount === 'number' &&
     childAgentCount > 0 &&
@@ -219,11 +225,15 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const handleActivate = useCallback(
     (e?: React.MouseEvent) => {
       e?.stopPropagation()
+      if (bulkClose.active) {
+        toggleXtBulkCloseTab(agent.tab.id, Boolean(e?.shiftKey))
+        return
+      }
       // Child agents activate their spawning parent pane because they have no pane of their own.
       onActivate(agent.tab.id, agent.activationPaneKey ?? agent.paneKey)
       void viewClaudeAgentFromRow(agent)
     },
-    [agent, onActivate]
+    [agent, bulkClose.active, onActivate]
   )
   const menuTrigger = useAgentRowMenuTrigger(agent, handleActivate, sendTargetStatus)
   const sendTargetRow = useAgentSendTargetRow(agent.paneKey, sendTargetStatus, onSendTargetClick)
@@ -285,6 +295,9 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
 
   const rowBody = (
     <>
+      {bulkClose.active && !agent.childRow ? (
+        <XtBulkCloseCheckbox checked={bulkClose.selected} />
+      ) : null}
       {agent.childRow ? (
         <>
           {/* Share chat-strip child content so both surfaces report the same state. */}

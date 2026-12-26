@@ -14,6 +14,7 @@ import { cn } from '@/lib/class-names'
 import { useFocusedAgentPaneKey } from './focused-agent-row-highlight'
 import { CompactAgentExpansion } from './worktree-card-compact-agents'
 import { CompactAgentRow } from './worktree-card-compact-agent-row'
+import { XtSidebarBulkCloseToolbar } from '@/features/xt-sidebar-bulk-close/XtSidebarBulkCloseToolbar'
 import { revealCompactAgentCard } from '../../worktree-list/navigation/worktree-sidebar-reveal'
 import { useWorktreeAgentExpansionState } from './worktree-card-agents-expansion-state'
 import { useTranslate } from '@/i18n/use-translate'
@@ -180,6 +181,7 @@ function WorktreeCardAgentsBody({
       aria-label={t('auto.components.sidebar.WorktreeCardAgents.1b0a156717', 'Agents')}
       data-compact-agent-list={compact || undefined}
     >
+      <XtSidebarBulkCloseToolbar worktreeId={worktreeId} />
       {summary ? (
         <div
           className={cn(

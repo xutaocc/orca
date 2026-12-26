@@ -288,6 +288,12 @@
   - **行为说明**：移除对手动改名（`customLabel` / `conversationNameSource === 'user'`）分支会话的跳过逻辑，统一以 `forkedFrom` 血缘为准——凡分支会话在左右两侧均始终保留「分支」标识（改名唯一时显示 `分支`，同名多分支时稳定参与 `分支1` / `分支2` …编号），消除左右侧展示不一致。
   - **平台兼容说明**：纯渲染进程展示逻辑，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
   - **上游冲突边界**：全部位于独立目录 `src/renderer/src/features/xt-session-tools/`，零上游冲突。
+- `2026-12-26`（`xt-sidebar-bulk-close` 左侧边栏会话多选关闭功能）：
+  - **新增独立文件**：`src/renderer/src/features/xt-sidebar-bulk-close/`（`xt-sidebar-bulk-close-store.ts`、`XtSidebarBulkCloseToolbar.tsx`、`XtBulkCloseCheckbox.tsx`）
+  - **触碰的上游文件**：`src/renderer/src/components/sidebar/worktree-list/rows/RepoHeaderProjectActionsMenuContent.tsx`（项目 `...` 菜单新增「多选关闭会话」）、`src/renderer/src/components/sidebar/workspace-actions/context-menu/AgentRowMenuItems.tsx`（会话行右键菜单新增「多选关闭」）、`src/renderer/src/components/sidebar/workspace-card/activity/WorktreeCardAgents.tsx`（挂载多选工具条）、`src/renderer/src/components/sidebar/workspace-card/activity/worktree-card-compact-agent-row.tsx`（多选模式下展示勾选框并拦截点击为勾选切换）
+  - **行为说明**：为左侧边栏新增会话「多选关闭」能力，复用 Orca 原生 `closeUnifiedTabs`（与点击顶部标签页 `×` 一致，关闭标签页并保留 AI Vault 历史记录）。支持从项目 `...` 菜单或单行右键菜单进入当前项目/工作区的多选模式，顶部展开紧凑操作栏（`全选` / `反选` / `关闭已选 (N)` / `取消`），支持 `Shift + 点击` 连续区间勾选与 `Esc` 退出；「全选」默认跳过正在执行中（`working`）的会话，若手动勾选了运行中会话则在关闭前弹出二次确认框。
+  - **平台兼容说明**：纯渲染进程交互逻辑，macOS / Windows / Linux 及桌面端 / Web 端（含本地与远程主机）均完全兼容。
+  - **上游冲突边界**：核心状态与 UI 隔离在 `src/renderer/src/features/xt-sidebar-bulk-close/`，上游 4 个文件仅做 2~14 行最小增量挂载，同步上游时保留挂载点即可。
 
 ## 上游同步流程
 
