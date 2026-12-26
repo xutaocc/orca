@@ -6,7 +6,7 @@ import type { XtSessionItem } from './xt-session-target'
 
 /**
  * Reads fork-source session IDs for currently open chat tabs from each host's naming feed.
- * Only marks sessions that have not been explicitly renamed by the user.
+ * Any session with a `forkedFrom` lineage keeps its fork identity even after manual renaming.
  */
 export function readXtForkSourceBySession(
   chatNames: StructuredChatTabNames | undefined
@@ -16,18 +16,12 @@ export function readXtForkSourceBySession(
     return result
   }
   for (const [tab, meta] of chatNames) {
-    if (tab.customLabel?.trim()) {
-      continue
-    }
     const target = structuredAgentSessionTargetForHost(meta.owner)
     if (!target) {
       continue
     }
     const feed = getStructuredAgentSessionStatusFeed(target)
     const note = feed.getNamingSnapshot().get(meta.sessionId)
-    if (!note || note.conversationNameSource === 'user') {
-      continue
-    }
     const sourceId = structuredChatForkSourceId(note)
     if (sourceId) {
       result.set(`${tab.worktreeId}::${meta.sessionId}`, sourceId)

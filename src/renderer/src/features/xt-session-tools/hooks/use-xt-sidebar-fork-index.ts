@@ -37,7 +37,7 @@ export function useXtSidebarForkIndex(args: {
 
   for (let index = 0; index < tabs.length; index += 1) {
     const tab = tabs[index]
-    if (tab.contentType !== 'agent-session' || tab.customLabel?.trim()) {
+    if (tab.contentType !== 'agent-session') {
       continue
     }
     const resolved = resolveStructuredChatTabName(tab, state)
@@ -47,7 +47,7 @@ export function useXtSidebarForkIndex(args: {
     }
     const feed = getStructuredAgentSessionStatusFeed(target)
     const note = feed.getNamingSnapshot().get(tab.entityId)
-    if (!note || note.conversationNameSource === 'user' || !structuredChatForkSourceId(note)) {
+    if (!structuredChatForkSourceId(note)) {
       continue
     }
     const tabTitle = (resolved.savedName ?? tab.label ?? '').trim().toLowerCase()

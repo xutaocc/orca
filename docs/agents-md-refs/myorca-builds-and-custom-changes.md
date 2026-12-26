@@ -282,6 +282,12 @@
   - **行为说明**：从各主机命名快照中读取未手动重命名分支会话的 `forkedFrom` 来源标记，在右侧 XT 会话工具的列表行、置顶区与顶部当前会话卡片中渲染紫色「分支」徽章；当同一工作区下存在多个同名分支会话时，按创建时间升序稳定编号为「分支1」「分支2」…，并同步在左侧边栏 `ForkMarkedName` 中渲染为 `分支1 ·` / `分支2 ·`（单一分支保持 `分支 ·`），实现左右侧序号严格一致且不改动持久化标题。
   - **平台兼容说明**：纯渲染进程展示逻辑，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
   - **上游冲突边界**：核心逻辑位于独立目录 `src/renderer/src/features/xt-session-tools/`，上游 3 个文件仅做极小增量透传，同步上游时保留透传即可。
+- `2026-12-26`（`xt-session-tools` 改名后的分支会话始终保留分支标识与编号）：
+  - **新增独立文件**：无
+  - **触碰的上游文件**：无（仅更新独立目录内的 `src/renderer/src/features/xt-session-tools/model/xt-session-fork-labels.ts` 与 `src/renderer/src/features/xt-session-tools/hooks/use-xt-sidebar-fork-index.ts`）
+  - **行为说明**：移除对手动改名（`customLabel` / `conversationNameSource === 'user'`）分支会话的跳过逻辑，统一以 `forkedFrom` 血缘为准——凡分支会话在左右两侧均始终保留「分支」标识（改名唯一时显示 `分支`，同名多分支时稳定参与 `分支1` / `分支2` …编号），消除左右侧展示不一致。
+  - **平台兼容说明**：纯渲染进程展示逻辑，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
+  - **上游冲突边界**：全部位于独立目录 `src/renderer/src/features/xt-session-tools/`，零上游冲突。
 
 ## 上游同步流程
 
