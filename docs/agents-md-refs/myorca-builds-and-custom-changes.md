@@ -264,6 +264,12 @@
   - **行为说明**：新增零外部依赖的跨平台 Node.js 脚本，自动定位当前平台桌面端 `ORCA_USER_DATA` 目录下的 `orca-runtime.json`，通过本机命名管道（Windows）或 Unix Socket（macOS/Linux）直接调用运行中 `orcad` 的 `pairing.createOffer` RPC 实时签发最新 `Web Client URL` 与 `Pairing URL`（自动复制到剪贴板，支持 `--open`、`--lan`、`--host`、`--rotate`、`--url-only`、`--json`）；当 IPC 不可用时自动回退读取 `out/xt-web-server.log` 或 `~/.myorca_web/autostart.log` 中的配对链接；同步附带使用说明 `orca重新获取链接.txt`。
   - **平台兼容说明**：纯 Node.js 标准库实现，Windows（`named-pipe` + `clip` + `cmd start`）、macOS（`unix` + `pbcopy` + `open`）、Linux（`unix` + `wl-copy`/`xclip`/`xsel` + `xdg-open`）均兼容。
   - **上游冲突边界**：全部位于独立目录 `config/scripts/xt-web/`，零上游冲突。
+- `2026-12-26`（`xt-session-tools` 侧边栏单次点击激活并居中优化）：
+  - **新增独立文件**：`src/renderer/src/features/xt-session-tools/navigation/xt-sidebar-center-scroll.ts`
+  - **触碰的上游文件**：无（仅更新独立目录内的 `src/renderer/src/features/xt-session-tools/navigation/xt-session-navigation.ts`）
+  - **行为说明**：修复点击右侧 XT 会话工具切换工作区时经常需要点击两次才能激活并居中左侧会话行的问题：切工作区时将 `revealInSidebar` 设为 `false`，避免上游 `revealWorktreeInSidebar` 下一帧把侧边栏拉回工作区卡片顶部并覆盖 XT 的居中滚动；新增 `scheduleSidebarSessionCenterReveal`，按目标工作区与主机作用域精准定位已渲染的激活行，滚动前调用 `supersedeVirtualizedScrollAnchorRestore` 抑制虚拟列表锚点回弹，并在目标行未挂载时按需触发一次工作区 reveal 后轮询等待挂载，居中后在 `180ms` / `420ms` 做稳定校验并记录最终锚点。
+  - **平台兼容说明**：纯渲染进程 DOM 滚动与虚拟列表锚点协调，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
+  - **上游冲突边界**：全部位于独立目录 `src/renderer/src/features/xt-session-tools/`，零上游冲突。
 
 ## 上游同步流程
 
