@@ -96,6 +96,11 @@ export function XtSessionRow({
                 {badge.text}
               </span>
             ) : null}
+            {item.forkBadge ? (
+              <span className="shrink-0 rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-violet-600 dark:text-violet-400">
+                {item.forkBadge}
+              </span>
+            ) : null}
             <span
               className={`xt-row-title truncate text-xs ${
                 item.isActive

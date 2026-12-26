@@ -39,6 +39,7 @@ export type XtSessionItem = {
   isBot: boolean
   botId: string | null
   title: string
+  forkBadge?: string | null
   shortId: string
   agentType: string | null
   model: string | null

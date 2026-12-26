@@ -20,6 +20,7 @@ import { getAgentRowPrimaryText } from '../../../../../../shared/agent-status/pr
 import { useAgentRowConversationNaming } from '@/components/dashboard/rows/use-agent-row-conversation-name'
 import { ForkMarkedName } from '@/components/native-chat/fork/ForkMarkedName'
 import { forkMarkedNameText } from '@/components/native-chat/fork/fork-marked-name-text'
+import { useXtSidebarForkIndex } from '@/features/xt-session-tools/hooks/use-xt-sidebar-fork-index'
 import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
 import { agentNoUpdateText } from '@/components/agent/status/agent-no-update-text'
@@ -179,6 +180,12 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const { name: conversationName, forked } = useAgentRowConversationNaming(agent)
   const primary = getCompactAgentPrimary(agent, conversationName)
   const forkNamed = forked && conversationName !== null
+  const forkIndex = useXtSidebarForkIndex({
+    enabled: forkNamed,
+    worktreeId: agent.tab.worktreeId,
+    tabId: agent.tab.id,
+    title: primary
+  })
   const isLineageChild = agent.lineage?.depth === 1
   // Hold assistant text per positive turn clock; derive during render so a discarded render cannot cache a message
   // and the hold is never one commit behind the message it replaces.
@@ -201,9 +208,9 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const secondary = getCompactAgentSecondary(agent, now, hideIcon, stableMessage, presentation, t)
   const { leadingText, trailingText } = getCompactAgentLineOrder(agent, primary, secondary, t)
   const shownText = (text: string): string =>
-    forkNamed && text === primary ? forkMarkedNameText(t, text) : text
+    forkNamed && text === primary ? forkMarkedNameText(t, text, forkIndex) : text
   const shownNode = (text: string): React.ReactNode =>
-    forkNamed && text === primary ? <ForkMarkedName name={text} /> : text
+    forkNamed && text === primary ? <ForkMarkedName name={text} forkIndex={forkIndex} /> : text
   const rowTitle = `${shownText(leadingText)}${trailingText ? ` - ${shownText(trailingText)}` : ''}`
   const model = agent.entry.model?.trim() ?? ''
   const at = getCompactAgentTimestamp(agent)

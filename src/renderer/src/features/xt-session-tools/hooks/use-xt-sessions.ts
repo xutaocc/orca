@@ -10,6 +10,7 @@ import {
   subscribeXtRecentSessions
 } from '../history/xt-session-history'
 import { collectXtSessions, type XtAggregatedView } from '../model/xt-session-aggregator'
+import { readXtForkSourceBySession } from '../model/xt-session-fork-labels'
 import type { XtSessionItem, XtSettings } from '../model/xt-session-target'
 import { openXtSession, type XtNavigationResult } from '../navigation/xt-session-navigation'
 import {
@@ -75,6 +76,7 @@ export function useXtSessions(): {
         bots,
         runtimeEnvironments,
         chatNames,
+        forkSourceByKey: readXtForkSourceBySession(chatNames),
         activeWorktreeId,
         activeTabId: focusedTabId,
         recentSessions,

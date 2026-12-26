@@ -4,9 +4,21 @@ import {
   forkMarkedNameParts
 } from '../../../../../shared/agent-session/conversation-naming/agent-session-fork-name-order'
 
+export function formatForkMarkWithIndex(mark: string, forkIndex?: number | null): string {
+  if (typeof forkIndex !== 'number' || forkIndex <= 0) {
+    return mark
+  }
+  const dotIndex = mark.indexOf('·')
+  if (dotIndex !== -1) {
+    const prefix = mark.slice(0, dotIndex).trimEnd()
+    return `${prefix}${forkIndex} ${mark.slice(dotIndex)}`
+  }
+  return `${mark}${forkIndex}`
+}
+
 /** "Fork · <name>" as plain text in the locale's order, for titles and other text-only places. */
-export function forkMarkedNameText(t: Translate, name: string): string {
-  const mark = t('components.native-chat.fork.mark', 'Fork ·')
+export function forkMarkedNameText(t: Translate, name: string, forkIndex?: number | null): string {
+  const mark = formatForkMarkWithIndex(t('components.native-chat.fork.mark', 'Fork ·'), forkIndex)
   return forkMarkedNameParts(
     t('components.native-chat.fork.markedName', '{{mark}} {{name}}', {
       ...FORK_MARKED_NAME_SLOTS,

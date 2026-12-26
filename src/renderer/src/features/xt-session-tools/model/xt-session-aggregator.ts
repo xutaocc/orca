@@ -20,6 +20,7 @@ import {
   mapXtSessionStatus,
   resolveXtCompletedAt
 } from './xt-session-status'
+import { applyXtForkBadges } from './xt-session-fork-labels'
 import {
   formatHostLabel,
   formatShortSessionId,
@@ -39,6 +40,7 @@ export type XtAggregationInputs = {
   bots: readonly Bot[]
   runtimeEnvironments?: readonly Pick<PublicKnownRuntimeEnvironment, 'id' | 'name'>[]
   chatNames?: StructuredChatTabNames
+  forkSourceByKey?: ReadonlyMap<string, string>
   activeWorktreeId: string | null
   activeTabId: string | null
   recentSessions: readonly XtRecentSession[]
@@ -114,6 +116,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
   }
 
   const allByKey = new Map<string, XtSessionItem>()
+  const createdAtByKey = new Map<string, number>()
   let activeSession: XtSessionItem | null = null
   let fallbackOrder = 10_000
 
@@ -235,6 +238,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
         sortOrder: wsOrder * 1000 + (Number.isFinite(tab.sortOrder) ? tab.sortOrder : tabIndex)
       }
       allByKey.set(key, item)
+      createdAtByKey.set(key, tab.createdAt ?? 0)
       if (isActive) {
         activeSession = item
       }
@@ -282,6 +286,7 @@ export function collectXtSessions(inputs: XtAggregationInputs): XtAggregatedView
     })
   }
 
+  applyXtForkBadges(allByKey.values(), inputs.forkSourceByKey, createdAtByKey)
   const visible = Array.from(allByKey.values()).filter((item) => {
     if (item.isBot && !inputs.settings.includeBots) {
       return false

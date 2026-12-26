@@ -276,6 +276,12 @@
   - **行为说明**：为配对 HTTP Web 客户端补齐浏览器侧文件下载能力（分块流式拉取 + `Blob` / `<a download>` 下载，解决 `Remote file download is unavailable in paired web clients.` 报错）；在聊天与终端文件链接右键菜单新增「用浏览器新标签页打开」与「下载到本地」——HTTP Web 端在当前浏览器新标签页通过 Blob URL 打开并在浏览器直接下载；桌面端通过仅绑定 `127.0.0.1` 的随机令牌本地临时预览服务调用 `shell.openExternal` 在系统默认浏览器新标签页打开（本地与远程文件均支持），下载时弹出原生保存对话框。
   - **平台兼容说明**：macOS / Windows / Linux 的桌面端与 HTTP Web 端均兼容；浏览器内存下载上限为 512 MB、新标签页预览上限为 100 MB（超出时提示改用桌面端或直接下载）；桌面端「用浏览器新标签页打开」新增了主进程/Preload IPC，需重新构建桌面端后生效（未重编前仅本地 `.html` 会回退 `openFilePath`）。
   - **上游冲突边界**：核心逻辑隔离在 `xt-file-actions` 与 `xt-web-file-download.ts`，上游文件仅做最小化增量挂载，同步上游时保留这些挂载点即可。
+- `2026-12-26`（`xt-session-tools` 分支会话徽章与左右侧边栏稳定序号对齐）：
+  - **新增独立文件**：`src/renderer/src/features/xt-session-tools/model/xt-session-fork-labels.ts`、`src/renderer/src/features/xt-session-tools/hooks/use-xt-sidebar-fork-index.ts`
+  - **触碰的上游文件**：`src/renderer/src/components/native-chat/fork/fork-marked-name-text.ts`、`src/renderer/src/components/native-chat/fork/ForkMarkedName.tsx`（新增可选 `forkIndex` 参数，仅在存在多个同名分支时将 `分支 ·` 渲染为 `分支1 ·` / `分支2 ·`）、`src/renderer/src/components/sidebar/workspace-card/activity/worktree-card-compact-agent-row.tsx`（仅 3 行增量调用 `useXtSidebarForkIndex` 并透传 `forkIndex`）
+  - **行为说明**：从各主机命名快照中读取未手动重命名分支会话的 `forkedFrom` 来源标记，在右侧 XT 会话工具的列表行、置顶区与顶部当前会话卡片中渲染紫色「分支」徽章；当同一工作区下存在多个同名分支会话时，按创建时间升序稳定编号为「分支1」「分支2」…，并同步在左侧边栏 `ForkMarkedName` 中渲染为 `分支1 ·` / `分支2 ·`（单一分支保持 `分支 ·`），实现左右侧序号严格一致且不改动持久化标题。
+  - **平台兼容说明**：纯渲染进程展示逻辑，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
+  - **上游冲突边界**：核心逻辑位于独立目录 `src/renderer/src/features/xt-session-tools/`，上游 3 个文件仅做极小增量透传，同步上游时保留透传即可。
 
 ## 上游同步流程
 
