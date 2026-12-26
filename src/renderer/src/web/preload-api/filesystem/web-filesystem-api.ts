@@ -10,6 +10,7 @@ import type { SshConnectionState } from '../../../../../shared/remote-runtime/ss
 import { toRuntimeWorktreeSelector } from '../../../runtime/rpc/targets/runtime-worktree-selector'
 import { createWebFileMutationMethods } from './web-file-mutation-methods'
 import { createWebRuntimeFilePreviewGrant } from './web-media-preview-grant'
+import { createXtWebFileDownloadMethods } from './xt-web-file-download'
 import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from '../../runtime/client/web-runtime-request-registry'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import type {
@@ -86,24 +87,7 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     },
     stopLocalLogTail: async () => {},
     onLocalLogTailChanged: () => noopUnsubscribe,
-    downloadFile: async () => {
-      throw new Error('Remote file download is unavailable in paired web clients.')
-    },
-    saveDownloadedFile: async () => {
-      throw new Error('Remote file download is unavailable in paired web clients.')
-    },
-    startDownloadedFile: async () => {
-      throw new Error('Remote file download is unavailable in paired web clients.')
-    },
-    appendDownloadedFileChunk: async () => {
-      throw new Error('Remote file download is unavailable in paired web clients.')
-    },
-    finishDownloadedFile: async () => {
-      throw new Error('Remote file download is unavailable in paired web clients.')
-    },
-    cancelDownloadedFile: async () => {
-      throw new Error('Remote file download is unavailable in paired web clients.')
-    },
+    ...createXtWebFileDownloadMethods(),
     listMarkdownDocuments: async ({ rootPath }) => {
       const file = await resolveRuntimeFilePath(rootPath)
       return callRuntimeResult('files.listMarkdownDocuments', {

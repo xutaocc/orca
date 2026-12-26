@@ -107,6 +107,7 @@ import { mobileApi } from './api/mobile/mobile-bridge'
 import { agentStatusApi } from './api/agent-status/agent-status-bridge'
 import { speechApi } from './api/speech/speech-bridge'
 import { xtSessionToolsApi } from './api/xt-session-tools-bridge'
+import { xtFileActionsApi } from './api/xt-file-actions-bridge'
 
 installBrowserFindListener()
 
@@ -230,7 +231,8 @@ const api = {
   mobile: mobileApi,
   agentStatus: agentStatusApi,
   speech: speechApi,
-  xtSessionTools: xtSessionToolsApi
+  xtSessionTools: xtSessionToolsApi,
+  xtFileActions: xtFileActionsApi
 } satisfies PreloadApi
 
 if (process.contextIsolated) {

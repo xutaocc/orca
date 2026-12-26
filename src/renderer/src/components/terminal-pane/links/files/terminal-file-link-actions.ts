@@ -30,6 +30,7 @@ import {
 import '@/store/slices/editor/tabs/editor-open-target-group'
 import { canOpenLinkInSourceGroup } from '@/lib/links/placement/link-open-intent'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { buildXtFileLinkExtraActions } from '@/features/xt-file-actions/xt-file-link-menu-actions'
 import { wslHostDefaultAppOwner } from '@/runtime/files/reads/runtime-file-wsl-host-open'
 import type { FileOpenFailure } from './terminal-file-open-failure'
 import type { LinkActionRequest } from '@/components/link-actions/link-action-request'
@@ -224,7 +225,18 @@ export function buildFileLinkActions(
             })
         }
       : null
-  const secondaryActions = [downloadRow, openInGroupRow, revealRow].filter((row) => row !== null)
+  const xtExtraRows = buildXtFileLinkExtraActions({
+    fileContext,
+    filePath: mappedPath,
+    isFolder: looksLikeFolder,
+    isWorktreeRoot: Boolean(worktreeRoot)
+  })
+  const secondaryActions = [
+    ...xtExtraRows,
+    ...(xtExtraRows.length > 0 ? [] : [downloadRow]),
+    openInGroupRow,
+    revealRow
+  ].filter((row) => row !== null)
   const canPreviewRemoteHtml =
     !worktreeRoot &&
     !canOpenWithSystemDefault &&

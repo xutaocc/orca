@@ -270,6 +270,12 @@
   - **行为说明**：修复点击右侧 XT 会话工具切换工作区时经常需要点击两次才能激活并居中左侧会话行的问题：切工作区时将 `revealInSidebar` 设为 `false`，避免上游 `revealWorktreeInSidebar` 下一帧把侧边栏拉回工作区卡片顶部并覆盖 XT 的居中滚动；新增 `scheduleSidebarSessionCenterReveal`，按目标工作区与主机作用域精准定位已渲染的激活行，滚动前调用 `supersedeVirtualizedScrollAnchorRestore` 抑制虚拟列表锚点回弹，并在目标行未挂载时按需触发一次工作区 reveal 后轮询等待挂载，居中后在 `180ms` / `420ms` 做稳定校验并记录最终锚点。
   - **平台兼容说明**：纯渲染进程 DOM 滚动与虚拟列表锚点协调，macOS / Windows / Linux 及桌面端 / Web 端均完全兼容。
   - **上游冲突边界**：全部位于独立目录 `src/renderer/src/features/xt-session-tools/`，零上游冲突。
+- `2026-12-26`（`xt-file-actions` 文件右键「用浏览器新标签页打开」与双端本地下载支持）：
+  - **新增独立文件**：`src/renderer/src/web/preload-api/filesystem/xt-web-file-download.ts`、`src/renderer/src/features/xt-file-actions/`（`xt-file-mime.ts`、`xt-open-file-in-browser.ts`、`xt-download-file.ts`、`xt-file-link-menu-actions.ts`）、`src/main/xt-file-actions/xt-open-in-browser-ipc.ts`、`src/preload/api/xt-file-actions-bridge.ts`
+  - **触碰的上游文件**：`src/renderer/src/web/preload-api/filesystem/web-filesystem-api.ts`（用 `createXtWebFileDownloadMethods()` 替换 6 个占位抛错桩）、`src/renderer/src/runtime/files/reads/runtime-file-default-app-open.ts`（Web 端下载完成后直接提示并返回 `true`）、`src/renderer/src/lib/files/download/downloaded-file-toast.ts`（Web 端省略无效的 `Open` 按钮）、`src/renderer/src/components/terminal-pane/links/files/terminal-file-link-actions.ts`（增量挂载 `buildXtFileLinkExtraActions`）、`src/main/ipc/native-app-handlers.ts` / `src/preload/index.ts` / `src/preload/api-types.ts`（各 1~2 行 `xtFileActions` 桥接注册）
+  - **行为说明**：为配对 HTTP Web 客户端补齐浏览器侧文件下载能力（分块流式拉取 + `Blob` / `<a download>` 下载，解决 `Remote file download is unavailable in paired web clients.` 报错）；在聊天与终端文件链接右键菜单新增「用浏览器新标签页打开」与「下载到本地」——HTTP Web 端在当前浏览器新标签页通过 Blob URL 打开并在浏览器直接下载；桌面端通过仅绑定 `127.0.0.1` 的随机令牌本地临时预览服务调用 `shell.openExternal` 在系统默认浏览器新标签页打开（本地与远程文件均支持），下载时弹出原生保存对话框。
+  - **平台兼容说明**：macOS / Windows / Linux 的桌面端与 HTTP Web 端均兼容；浏览器内存下载上限为 512 MB、新标签页预览上限为 100 MB（超出时提示改用桌面端或直接下载）；桌面端「用浏览器新标签页打开」新增了主进程/Preload IPC，需重新构建桌面端后生效（未重编前仅本地 `.html` 会回退 `openFilePath`）。
+  - **上游冲突边界**：核心逻辑隔离在 `xt-file-actions` 与 `xt-web-file-download.ts`，上游文件仅做最小化增量挂载，同步上游时保留这些挂载点即可。
 
 ## 上游同步流程
 

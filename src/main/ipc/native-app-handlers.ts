@@ -26,6 +26,7 @@ import { handleAppQuitRequest } from './renderer-requests/app-quit-request'
 import { isOrcaAppWindowRenderer } from './renderer-requests/app-restart-request'
 import { isFullTrustUIRenderer } from './ui'
 import { registerXtSessionToolsHandlers } from '../xt-session-tools/xt-prompt-generation-ipc'
+import { registerXtFileActionsHandlers } from '../xt-file-actions/xt-open-in-browser-ipc'
 
 export type NativeAppSettingsSource = Pick<NativeSettingsProjection, 'getSettings'>
 
@@ -204,8 +205,10 @@ export function registerNativeAppHandlers(
     reportUnreadDockBadgeCount(event.sender.id, count)
   })
   const disposeXtSessionTools = registerXtSessionToolsHandlers(nativeSettings)
+  const disposeXtFileActions = registerXtFileActionsHandlers()
 
   return () => {
+    disposeXtFileActions()
     disposeXtSessionTools()
     disposeKeyboardNotifications?.()
     for (const channel of NATIVE_APP_IPC_CHANNELS) {

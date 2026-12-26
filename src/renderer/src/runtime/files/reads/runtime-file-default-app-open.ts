@@ -1,3 +1,5 @@
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { showDownloadedFileToast } from '@/lib/files/download/downloaded-file-toast'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { openWslHostFileInPlace, wslHostDefaultAppOwner } from './runtime-file-wsl-host-open'
 import { basename } from '@/lib/path'
@@ -58,6 +60,10 @@ export async function openRuntimeFileWithDefaultApp(
     return window.api.shell.openFilePath(source.filePath, LOCAL_EXECUTION_HOST_ID)
   }
   if (download.canceled) {
+    return true
+  }
+  if (isPairedWebClientWindow()) {
+    showDownloadedFileToast(download.destinationPath)
     return true
   }
   return window.api.shell.openFilePath(download.destinationPath, LOCAL_EXECUTION_HOST_ID)

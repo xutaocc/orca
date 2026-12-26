@@ -1,4 +1,5 @@
 import { toast } from 'sonner'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { translate } from '@/i18n/i18n'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 
@@ -22,13 +23,15 @@ export function showDownloadedFileToast(destinationPath: string): void {
         value0: savedName
       }
     ),
-    {
-      action: {
-        label: translate('auto.components.right.sidebar.FileExplorerRow.1a3df04ae1', 'Open'),
-        onClick: () => {
-          void window.api.shell.openPath(destinationPath, LOCAL_EXECUTION_HOST_ID)
+    isPairedWebClientWindow()
+      ? undefined
+      : {
+          action: {
+            label: translate('auto.components.right.sidebar.FileExplorerRow.1a3df04ae1', 'Open'),
+            onClick: () => {
+              void window.api.shell.openPath(destinationPath, LOCAL_EXECUTION_HOST_ID)
+            }
+          }
         }
-      }
-    }
   )
 }
